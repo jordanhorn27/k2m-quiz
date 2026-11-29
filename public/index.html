@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Find Your Home Match · Keys To Monterey</title>
+<meta name="description" content="Answer a few quick questions and get matched with Monterey County homes on the market now.">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Home Match">
+<meta name="theme-color" content="#181818">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Kiosk (open houses): dark, orange + purple. Web + embed: Keys To Monterey site palette. */
+:root{color-scheme:dark;--sea:#181818;--card:#232323;--ink:#F7F7F7;--body:#F7F7F7;--mute:#b8b8b8;--line:#3a3a3a;--coral:#FF5722;--coralInk:#181818;--purple:#673AB7;--hover:#FFEB3B;--tint:#2c2c2c;--sel:color-mix(in srgb,#FF5722 12%,#232323);--font:Figtree,system-ui,sans-serif}
+:root[data-skin=site]{color-scheme:light;--sea:#F5F4EF;--card:#FFFFFF;--ink:#1B2422;--body:#3F4845;--mute:#5B6461;--line:#DEDCD3;--coral:#1E4A42;--coralInk:#FFFFFF;--purple:#1E4A42;--hover:#12302A;--tint:#F1F5F3;--sel:#E6ECE9;--font:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--sea);color:var(--body);font:17px/1.55 var(--font);overflow-x:clip;min-height:100vh}
+:root[data-mode=embed] body{background:transparent;min-height:0}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0;color:var(--ink)}
+h1 em,h2 em{font-style:normal;color:inherit}
+:root[data-skin=site] h1 em,:root[data-skin=site] h2 em{font-style:italic;color:var(--coral)}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:860px;margin:0 auto;padding:max(env(safe-area-inset-top),clamp(16px,3vw,36px)) max(4vw,14px) 60px}
+:root[data-mode=embed] .wrap{padding:4px 2px 8px;max-width:none}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:18px;border-left:4px solid var(--purple);padding-left:14px;color:var(--ink)}
+.brand{font-weight:700;font-size:19px}.brand b{color:var(--coral);font-weight:700}.brand small{display:block;font-weight:400;opacity:.78;font-size:14px}
+.brand a{color:inherit;text-decoration:none}
+.bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin-bottom:18px}.bar i{display:block;height:100%;background:var(--coral);transition:width .35s}
+.card{background:var(--card);border-radius:24px;padding:clamp(22px,4vw,44px);border:1px solid var(--line);box-shadow:0 20px 50px rgba(0,0,0,.45)}
+:root[data-skin=site] .card{border-color:#E4E2DA;box-shadow:0 1px 3px rgba(27,36,34,.06)}
+.step{color:var(--mute);font-size:15px;font-weight:600;margin-bottom:8px}
+.card h2{font-size:clamp(30px,4.6vw,46px);margin-bottom:10px}
+.sub{color:var(--mute);margin:0 0 24px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:12px}
+.opt{--fill:var(--card);min-height:72px;border:2px solid var(--line);background:var(--card);border-radius:16px;padding:14px 16px;text-align:left;font-weight:600;font-size:18px;color:var(--ink);transition:border-color .15s,background .15s}
+.opt small{display:block;font-weight:400;color:var(--mute);font-size:14px;margin-top:2px}
+.opt[aria-pressed=true]{--fill:var(--sel);border-color:var(--coral);background:var(--sel)}
+.nav{display:flex;gap:12px;justify-content:space-between;align-items:center;margin-top:28px;flex-wrap:wrap}
+.btn{position:relative;min-height:56px;padding:0 28px;border-radius:999px;border:0;font-weight:700;font-size:18px}
+.go{background:var(--coral);color:var(--coralInk)}.go:disabled{opacity:.4;cursor:default}
+.ghost{--fill:var(--card);background:transparent;border:2px solid var(--line);color:var(--ink)}
+.go::after{content:"";position:absolute;inset:-6px;border-radius:inherit;padding:2px;background:linear-gradient(120deg,var(--hover),var(--coral));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .2s;pointer-events:none}
+@media(hover:hover){
+:root:not([data-skin=site]) .opt:hover,:root:not([data-skin=site]) .ghost:hover{border-color:transparent;background:linear-gradient(var(--fill),var(--fill)) padding-box,linear-gradient(120deg,var(--hover),var(--coral)) border-box}
+:root:not([data-skin=site]) .go:not(:disabled):hover::after{opacity:1}
+:root[data-skin=site] .opt:hover,:root[data-skin=site] .ghost:hover{border-color:var(--coral)}
+:root[data-skin=site] .go:not(:disabled):hover{background:var(--hover)}}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.field{display:block;margin-bottom:16px}.field span{display:block;font-weight:600;margin-bottom:6px;font-size:15px;color:var(--ink)}
+.field input{width:100%;min-height:56px;border:2px solid var(--line);border-radius:14px;padding:0 16px;background:var(--card);font-size:18px;color:var(--ink)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:0 14px}
+.check{display:flex;gap:12px;align-items:flex-start;margin:10px 0;font-size:15px;color:var(--mute)}.check input{width:24px;height:24px;flex:none;margin-top:2px;accent-color:var(--coral)}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:center}
+.hero h1{font-size:clamp(38px,6vw,60px);margin-bottom:14px}
+.hero p{color:var(--mute);margin:0 0 26px;font-size:18px}
+.pic{background:var(--tint);border-radius:16px;aspect-ratio:4/3;overflow:hidden}.pic svg{display:block;width:100%;height:100%}
+.pic.cover{aspect-ratio:4/5}.pic.cover img{display:block;width:100%;height:100%;object-fit:cover}
+.match{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:20px;align-items:center;border-top:1px solid var(--line);padding:20px 0}
+.match:first-of-type{border-top:0}
+.score{display:inline-block;background:var(--purple);color:#fff;font-weight:700;border-radius:999px;padding:2px 12px;font-size:14px;margin-bottom:6px}
+:root[data-skin=site] .score{background:var(--sel);color:var(--coral)}
+.match h3{font-size:24px;margin-bottom:4px}
+.price{font-weight:700;font-size:20px;white-space:nowrap;color:var(--ink)}
+.specs{color:var(--mute);font-size:15px;margin:2px 0 8px}
+.why{margin:0;padding:0;list-style:none;font-size:15px}.why li::before{content:"✓ ";color:var(--coral);font-weight:700}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.status{color:var(--mute);font-size:14px;margin-top:14px;text-align:center;min-height:20px}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--coral);animation:sp 1s linear infinite;margin:10px 0 18px}
+@keyframes sp{to{transform:rotate(1turn)}}
+@media(max-width:600px){.hero,.match{grid-template-columns:1fr}.btn{flex:1}.pic.cover{aspect-ratio:4/3}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top" id="top"></header>
+  <div class="bar"><i style="width:0"></i></div>
+  <main id="app"></main>
+  <div class="status" id="status" role="status"></div>
+</div>
+<script type="module">
+import { AREAS, PRICES, Q, SAMPLE, CONDL, lotLabel, matches, toMatch } from '/shared.js';
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+
+// Mode: /kiosk = open-house iPad, /embed = inside keys2monterey.com, / = public link (YouTube etc.)
+const path = location.pathname.replace(/\/+$/, '');
+const MODE = path.endsWith('/kiosk') ? 'kiosk' : path.endsWith('/embed') ? 'embed' : 'web';
+const KIOSK = MODE === 'kiosk';
+const params = new URLSearchParams(location.search);
+const SOURCE = (params.get('src') || '').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || (KIOSK ? 'open-house' : MODE === 'embed' ? 'website' : 'web');
+document.documentElement.dataset.mode = MODE;
+document.documentElement.dataset.skin = KIOSK ? 'kiosk' : 'site';
+if (!KIOSK) document.querySelector('meta[name=theme-color]').content = '#F5F4EF';
+
+let AGENT = { name: 'Jordan Horn', phone: '831.676.6101', email: 'Jordan@Keys2Monterey.com', dre: '02339485', team: 'Langham Properties', brokerage: 'Monterey Coast Realty' };
+function header() {
+  const t = $('#top');
+  if (MODE === 'embed') { t.remove(); return; }
+  t.innerHTML = KIOSK
+    ? `<div class="brand">${esc(AGENT.name)} · <b>Keys To Monterey</b><small>${esc(AGENT.phone)} · ${esc(AGENT.email)}</small><small>${esc(AGENT.team)} · ${esc(AGENT.brokerage)} · DRE #${esc(AGENT.dre)}</small></div>`
+    : `<div class="brand"><a href="https://www.keys2monterey.com">${esc(AGENT.name)} · <b>Keys To Monterey</b></a><small>${esc(AGENT.team)} · ${esc(AGENT.brokerage)}</small></div>`;
+}
+header();
+
+let LISTINGS = SAMPLE, A = { areas: [] }, i = -1, idle = null, adv = null, busy = false;
+fetch('/api/listings').then(r => r.ok ? r.json() : null).then(d => {
+  if (d?.items?.length) LISTINGS = d.items;
+  if (d?.agent) { AGENT = { ...AGENT, ...d.agent }; header(); }
+}).catch(() => {});
+
+function house(style, seed) {
+  const hues = [['#f2d6b3', '#7a4a3a'], ['#cfe0e3', '#2f4d57'], ['#e9e1d3', '#3c3c3c'], ['#d8e6cf', '#5a4632']];
+  const [wall, roof] = hues[(seed + style) % hues.length];
+  const roofs = [`<path d="M70 120 L160 55 L250 120Z" fill="${roof}"/>`, `<path d="M40 125 L160 85 L280 125Z" fill="${roof}"/>`, `<rect x="60" y="88" width="200" height="14" fill="${roof}"/>`];
+  const body = style === 1 ? `<rect x="55" y="122" width="210" height="78" fill="${wall}"/>` : `<rect x="80" y="${style === 2 ? 100 : 118}" width="160" height="${style === 2 ? 100 : 82}" fill="${wall}"/>`;
+  return `<svg viewBox="0 0 320 240" role="img" aria-label="Illustration of a home"><rect width="320" height="240" fill="#bfe1e6"/><circle cx="262" cy="52" r="22" fill="#ffd9a8"/><path d="M0 170 Q80 150 160 168 T320 160 V240 H0Z" fill="#7fb59a"/><rect y="198" width="320" height="42" fill="#9cc7a1"/>${body}${roofs[style] || roofs[0]}<rect x="146" y="160" width="28" height="40" rx="2" fill="${roof}"/><rect x="${style === 1 ? 80 : 100}" y="140" width="30" height="24" fill="#fff" opacity=".85"/><rect x="${style === 1 ? 212 : 190}" y="140" width="30" height="24" fill="#fff" opacity=".85"/><circle cx="34" cy="176" r="22" fill="#4f8a6a"/><rect x="31" y="186" width="6" height="16" fill="#5a4632"/></svg>`;
+}
+
+const TOTAL = Q.length + 3;
+function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; }
+function poke() { clearTimeout(idle); if (KIOSK && i >= Q.length) idle = setTimeout(reset, 120000); }
+function reset() { clearTimeout(adv); A = { areas: [] }; i = -1; render(); }
+function flash(t) { $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 7000); }
+
+// Embed: tell the host page our height, and when the step changes.
+function tellParent(stepChanged) {
+  if (MODE !== 'embed' || parent === window) return;
+  parent.postMessage({ k2mQuiz: true, height: Math.ceil(document.querySelector('.wrap').getBoundingClientRect().height), step: stepChanged ? i : undefined }, '*');
+}
+if (MODE === 'embed') new ResizeObserver(() => tellParent(false)).observe(document.querySelector('.wrap'));
+
+function render() {
+  setBar(); poke(); const app = $('#app');
+  if (i < 0) {
+    app.innerHTML = `<section class="card hero"><div><h1>Find the Monterey County home that <em>fits you</em>.</h1><p>Answer a few quick questions. We'll match you with homes on the market now and send you the details.</p><button class="btn go" id="start">Start · about 1 minute</button></div><div class="pic cover"><img src="/hero.jpg" alt="Aerial view of the Pacific Grove coastline along Monterey Bay"></div></section>`;
+    $('#start').onclick = () => { A = { areas: [] }; i = 0; render(); };
+  } else if (i < Q.length) renderQuestion(app);
+  else if (i < Q.length + 3) renderContact(app);
+  else if (busy) app.innerHTML = `<section class="card"><div class="spin" aria-hidden="true"></div><h2>Finding your matches…</h2><p class="sub">Comparing your answers with homes on the market now.</p></section>`;
+  else renderResults(app);
+  tellParent(true);
+}
+
+function renderQuestion(app) {
+  const q = Q[i], v = A[q.k];
+  const on = val => q.multi ? A.areas.includes(val) : String(v) === String(val);
+  app.innerHTML = `<section class="card"><div class="step">Question ${i + 1} of ${Q.length}</div><h2>${q.t}</h2><p class="sub">${q.s || ''}</p><div class="opts">${q.o.map((o, j) => `<button class="opt" data-j="${j}" aria-pressed="${on(o[0])}">${esc(o[1])}${o[2] ? `<small>${esc(o[2])}</small>` : ''}</button>`).join('')}</div><div class="nav"><button class="btn ghost" id="back">Back</button>${q.multi ? `<button class="btn go" id="next" ${A.areas.length ? '' : 'disabled'}>Next</button>` : ''}</div></section>`;
+  const step = i;
+  app.querySelectorAll('.opt').forEach(b => b.onclick = () => {
+    const val = q.o[b.dataset.j][0];
+    if (q.multi) {
+      if (val === 'any') A.areas = A.areas.includes('any') ? [] : ['any'];
+      else { A.areas = A.areas.filter(a => a !== 'any'); A.areas = A.areas.includes(val) ? A.areas.filter(a => a !== val) : [...A.areas, val]; }
+      render();
+    } else {
+      A[q.k] = val;
+      app.querySelectorAll('.opt').forEach(x => x.setAttribute('aria-pressed', x === b));
+      clearTimeout(adv); adv = setTimeout(() => { if (i === step) { i++; render(); } }, 280);
+    }
+  });
+  $('#back').onclick = () => { clearTimeout(adv); i--; render(); };
+  if (q.multi) $('#next').onclick = () => { i++; render(); };
+}
+
+function renderContact(app) {
+  const c = i - Q.length;
+  const cfg = [
+    { t: 'What’s your name?', s: 'So Jordan knows who he’s sending your matches to.', f: `<div class="grid2"><label class="field"><span>First name</span><input id="fn" autocomplete="given-name" autocapitalize="words" enterkeyhint="next" maxlength="40"></label><label class="field"><span>Last name (optional)</span><input id="ln" autocomplete="family-name" autocapitalize="words" enterkeyhint="next" maxlength="40"></label></div>` },
+    { t: `Where should we email your matches${A.first ? ', ' + esc(A.first) : ''}?`, s: 'Jordan will send you a breakdown of your best-fit homes.', f: `<label class="field"><span>Email</span><input id="em" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" maxlength="120"></label><label class="check"><input type="checkbox" id="okEmail"> Yes, email me my home matches and follow-up about homes from Jordan. I can unsubscribe anytime.</label>` },
+    { t: 'Want a text when new homes match?', s: 'Optional. Jordan can text you when something new fits.', f: `<label class="field"><span>Mobile number</span><input id="ph" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" maxlength="20"></label><label class="check"><input type="checkbox" id="okText"> It’s OK to text me at this number about homes. Msg & data rates may apply; reply STOP to opt out.</label>` },
+  ][c];
+  app.innerHTML = `<section class="card"><div class="step">Almost done · ${c + 1} of 3</div><h2>${cfg.t}</h2><p class="sub">${cfg.s}</p><form id="f" novalidate>${cfg.f}<label class="hp" aria-hidden="true">Leave blank<input id="hp" tabindex="-1" autocomplete="off"></label><div class="nav"><button type="button" class="btn ghost" id="back">Back</button><span class="row">${c === 2 ? '<button type="button" class="btn ghost" id="skip">Skip</button>' : ''}<button class="btn go" id="sub" disabled>${c === 2 ? 'See my matches' : 'Next'}</button></span></div></form></section>`;
+  const v = id => $(id)?.value.trim() || '';
+  if (c === 0) { $('#fn').value = A.first || ''; $('#ln').value = A.last || ''; }
+  if (c === 1) { $('#em').value = A.email || ''; $('#okEmail').checked = !!A.okEmail; }
+  if (c === 2) { $('#ph').value = A.phone || ''; $('#okText').checked = !!A.okText; }
+  const ok = () => c === 0 ? !!v('#fn') : c === 1 ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v('#em')) && $('#okEmail').checked : v('#ph').replace(/\D/g, '').length >= 10;
+  const chk = () => { $('#sub').disabled = !ok(); }; chk();
+  app.querySelectorAll('#f input').forEach(x => x.oninput = x.onchange = chk);
+  $('#back').onclick = () => { i--; render(); };
+  if (c === 2) $('#skip').onclick = () => { A.phone = ''; A.okText = false; submit(); };
+  $('#f').onsubmit = e => {
+    e.preventDefault(); if (!ok()) return;
+    A.hp = v('#hp');
+    if (c === 0) { A.first = v('#fn'); A.last = v('#ln'); i++; render(); }
+    else if (c === 1) { A.email = v('#em'); A.okEmail = true; i++; render(); }
+    else { A.phone = v('#ph'); A.okText = $('#okText').checked; submit(); }
+  };
+  try { app.querySelector('#f input').focus({ preventScroll: MODE === 'embed' }); } catch {}
+}
+
+async function submit() {
+  i = Q.length + 3; busy = true; render();
+  const answers = { areas: A.areas, beds: A.beds, baths: A.baths, cond: A.cond, out: A.out, lot: A.lot, when: A.when, agent: A.agent, price: A.price };
+  const local = () => { const m = matches(LISTINGS, { ...answers, areas: A.areas.length ? A.areas : ['any'] }); return { matches: m.list.map(toMatch), relaxed: m.relaxed }; };
+  try {
+    const r = await fetch('/api/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers, first: A.first, last: A.last, email: A.email, phone: A.phone, okEmail: A.okEmail, okText: A.okText, source: SOURCE, hp: A.hp }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'failed');
+    A.result = d; A.emailed = d.emailed !== false;
+  } catch (e) {
+    A.result = local(); A.emailed = false;
+    flash('We couldn’t send your email just now. Jordan will follow up with you directly.');
+  }
+  busy = false; render();
+}
+
+function renderResults(app) {
+  const m = A.result || { matches: [], relaxed: true };
+  const sample = m.matches.some(x => x.sample);
+  app.innerHTML = `<section class="card"><div class="step">${m.relaxed ? 'Closest matches right now' : 'Your matches'}</div><h2>${esc(A.first)}, here ${m.matches.length === 1 ? 'is your top home' : 'are your top homes'}.</h2><p class="sub">${m.relaxed ? 'Nothing hit every box, so these come closest. Jordan can watch for new listings that do.' : A.emailed ? 'Jordan just sent the full breakdown to ' + esc(A.email) + '.' : 'Jordan will send you the full breakdown.'}</p>
+  ${m.matches.map((r, k) => `<div class="match"><div class="pic">${house(r.style || 0, k + 2)}</div><div><span class="score">${r.score}% match</span><h3>${esc(r.title)}</h3><div class="price">${money(r.price)}</div><div class="specs">${esc(r.area)} · ${esc(r.beds)} bd · ${esc(r.baths)} ba${r.sqft ? ' · ' + Number(r.sqft).toLocaleString('en-US') + ' sq ft' : ''} · ${esc(lotLabel(r.lot))}</div><ul class="why">${(r.why || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></div>`).join('')}
+  ${sample ? '<p class="note">Includes sample listings for demo only. Not real properties.</p>' : ''}
+  <div class="nav"><span>${KIOSK ? '' : '<p class="note" style="margin:0">Check your inbox: the full breakdown is on its way.</p>'}</span><button class="btn go" id="done">${KIOSK ? 'Done · thank you!' : 'Start over'}</button></div></section>`;
+  $('#done').onclick = reset;
+}
+
+render();
+}
+</script>
+</body>
+</html>

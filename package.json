@@ -1,0 +1,9 @@
+{
+  "name": "k2m-quiz",
+  "private": true,
+  "type": "module",
+  "description": "Keys To Monterey home match quiz: open house kiosk, website embed, auto email.",
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0"
+  }
+}

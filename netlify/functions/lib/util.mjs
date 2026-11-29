@@ -1,0 +1,58 @@
+import { getStore } from '@netlify/blobs';
+import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
+import { SAMPLE } from '../../../public/shared.js';
+
+export const DEFAULT_SETTINGS = {
+  name: 'Jordan Horn', email: 'Jordan@Keys2Monterey.com', phone: '831.676.6101', dre: '02339485',
+  team: 'Langham Properties', brokerage: 'Monterey Coast Realty',
+  address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '',
+};
+
+export const env = k => (globalThis.Netlify?.env?.get?.(k)) ?? process.env[k] ?? '';
+export const store = () => getStore({ name: 'quiz', consistency: 'strong' });
+
+export const json = (data, status = 200) => new Response(JSON.stringify(data), {
+  status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+});
+
+export async function getSettings(s = store()) {
+  const v = await s.get('settings', { type: 'json' });
+  return { ...DEFAULT_SETTINGS, ...(v || {}) };
+}
+
+/** Homes the quiz matches against: imported MLS listings minus "not available", or the demo set. */
+export async function getActiveListings(s = store()) {
+  const feed = await s.get('feed', { type: 'json' });
+  const ov = (await s.get('overrides', { type: 'json' })) || {};
+  const items = (feed?.items || []).filter(h => ov[h.mls] !== 'unavailable');
+  return items.length ? items : SAMPLE;
+}
+
+export const siteUrl = () => (env('SITE_URL') || env('URL') || 'https://quiz.keys2monterey.com').replace(/\/$/, '');
+const secret = () => env('UNSUB_SECRET') || env('ADMIN_PASSWORD') || 'change-me';
+export const emailKey = e => createHash('sha256').update(String(e).trim().toLowerCase()).digest('hex').slice(0, 32);
+export const unsubToken = e => createHmac('sha256', secret()).update(String(e).trim().toLowerCase()).digest('hex').slice(0, 32);
+export const unsubUrl = e => `${siteUrl()}/api/unsubscribe?e=${encodeURIComponent(e)}&t=${unsubToken(e)}`;
+
+export function checkAdmin(req) {
+  const want = env('ADMIN_PASSWORD');
+  const got = req.headers.get('x-admin-key') || '';
+  if (!want || !got) return false;
+  const a = Buffer.from(want), b = Buffer.from(got);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+
+/** Send through Resend. Returns the Resend id or throws. */
+export async function sendEmail({ to, subject, html, text, replyTo, headers }) {
+  const key = env('RESEND_API_KEY');
+  if (!key) throw new Error('RESEND_API_KEY is not set');
+  const from = env('FROM_EMAIL') || 'Jordan Horn <jordan@keys2monterey.com>';
+  const r = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo, headers }),
+  });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.message || `Resend error ${r.status}`);
+  return body.id;
+}

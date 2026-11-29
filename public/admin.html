@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Agent Dashboard · Home Match</title>
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#181818;--card:#232323;--ink:#F7F7F7;--mute:#b8b8b8;--line:#3a3a3a;--coral:#FF5722;--purple:#673AB7;--hover:#FFEB3B;--tint:#2c2c2c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;margin:0}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:960px;margin:0 auto;padding:clamp(16px,3vw,32px) max(4vw,14px) 80px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;border-left:4px solid var(--purple);padding-left:14px}
+.top h1{font-size:28px}.top small{display:block;color:var(--mute);font-size:14px}
+.card{background:var(--card);border:1px solid #2e2e2e;border-radius:20px;padding:clamp(18px,3vw,30px)}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+.tab,.sm{min-height:44px;border-radius:999px;border:2px solid var(--line);background:transparent;padding:0 16px;font-weight:600;font-size:15px}
+.tab[aria-pressed=true]{background:var(--purple);border-color:var(--purple)}
+.btn{min-height:52px;padding:0 24px;border-radius:999px;border:0;background:var(--coral);color:#181818;font-weight:700;font-size:17px;display:inline-flex;align-items:center}
+.btn:disabled{opacity:.45}
+@media(hover:hover){.tab:hover,.sm:hover{border-color:transparent;background:linear-gradient(var(--card),var(--card)) padding-box,linear-gradient(120deg,var(--hover),var(--coral)) border-box}.tab[aria-pressed=true]:hover{background:linear-gradient(var(--purple),var(--purple)) padding-box,linear-gradient(120deg,var(--hover),var(--coral)) border-box}}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.field{display:block;margin-bottom:14px}.field span{display:block;font-weight:600;font-size:14px;margin-bottom:5px}
+.field input,textarea{width:100%;min-height:50px;border:2px solid var(--line);border-radius:12px;padding:0 14px;background:#1d1d1d;font-size:16px}
+textarea{padding:12px 14px;min-height:90px;font:13px/1.5 ui-monospace,Menlo,monospace}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:0 16px}
+.lead{border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.lead header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline}
+.lead strong{font-size:18px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 10px;background:color-mix(in srgb,var(--purple) 40%,var(--card));margin-left:4px}
+.tag.warn{background:var(--coral);color:#181818}.tag.bad{background:#b3261e}.tag.ok{background:#2e6b4f}
+.specs{color:var(--mute);font-size:14px;margin:3px 0}
+.specs a{color:var(--coral);text-decoration:none}
+ol.m{margin:6px 0 0;padding-left:20px;font-size:14px}
+.lrow{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding:10px 0;font-size:15px}
+.prev{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0}.prev th,.prev td{padding:6px 12px 6px 0;border-top:1px solid var(--line);text-align:left;white-space:nowrap}
+.scroll{overflow-x:auto}
+.note{font-size:13px;color:var(--mute)}
+.err{color:var(--coral);font-weight:600}
+.status{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#000;border:1px solid var(--line);padding:10px 18px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.status.on{opacity:1}
+code{overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><div><h1>Agent dashboard</h1><small>Home Match · Keys To Monterey</small></div><div class="row" id="topbtns"></div></div>
+  <main id="app"></main>
+</div>
+<div class="status" id="status" role="status"></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const money = n => '$' + Math.round(n).toLocaleString('en-US');
+const CONDL = { ready: 'Move-in ready', light: 'Some updates', fixer: 'Fixer' };
+const WHEN = { now: 'Moving within 3 mo', soon: '3–6 mo', later: '6–12 mo', looking: 'Just looking' };
+let KEY = ''; try { KEY = sessionStorage.getItem('k2mAdmin') || ''; } catch {}
+let tab = 'leads', leads = [], feed = { items: [], overrides: {} }, settings = null, preview = null, feedQ = '';
+
+function flash(t) { const s = $('#status'); s.textContent = t; s.classList.add('on'); clearTimeout(flash.t); flash.t = setTimeout(() => s.classList.remove('on'), 3500); }
+async function api(action, body) {
+  const r = await fetch('/api/admin?action=' + action, { method: body ? 'POST' : 'GET', headers: { 'x-admin-key': KEY, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401) { KEY = ''; try { sessionStorage.removeItem('k2mAdmin'); } catch {} login('That password didn’t work.'); throw new Error('auth'); }
+  if (!r.ok) throw new Error(d.error || 'Something went wrong');
+  return d;
+}
+
+/* ---------- MLS CSV import (column matching, condition guesses, town mapping) ---------- */
+const norm=h=>String(h).toLowerCase().replace(/[^a-z0-9]/g,'');
+const numv=x=>{const n=parseFloat(String(x??'').replace(/[$,\s]/g,''));return isFinite(n)?n:0};
+const titleCase=t=>t.toLowerCase().replace(/\b[a-z]/g,x=>x.toUpperCase());
+function parseCSV(t){
+  t=t.replace(/^\uFEFF/,'');const first=t.split(/\r?\n/,1)[0];const d=first.split('\t').length>first.split(',').length?'\t':',';
+  const rows=[];let row=[],f='',q=false;
+  for(let j=0;j<t.length;j++){const c=t[j];
+    if(q){if(c==='"'){if(t[j+1]==='"'){f+='"';j++}else q=false}else f+=c}
+    else if(c==='"')q=true;else if(c===d){row.push(f);f=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&t[j+1]==='\n')j++;row.push(f);rows.push(row);row=[];f=''}
+    else f+=c}
+  if(f||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()));
+}
+const COLS={mls:['mlsnumber','mls','mlsno','ml','mlnumber','listingid','listingnumber','mlsid','listingkey'],status:['status','listingstatus','standardstatus','mlsstatus'],
+ price:['listprice','currentprice','price','askingprice','listpricecurrent'],beds:['bedroomstotal','bedrooms','beds','bedstotal','totalbedrooms','br','bd'],
+ baths:['bathroomstotal','bathstotal','bathrooms','baths','totalbaths','bathroomstotaldecimal','bathroomstotalinteger','ba'],bathsFull:['bathroomsfull','bathsfull','fullbaths'],bathsHalf:['bathroomshalf','bathshalf','halfbaths'],
+ sqft:['livingarea','sqft','squarefeet','approxsqft','sqftapprox','buildingsqft','sqftliving','totalsqft','livingsqft'],lotSf:['lotsizesquarefeet','lotsqft','lotsizesqft','lotsf','lotsize','lotsizearea'],lotAc:['lotsizeacres','lotacres','acres','acreage'],
+ city:['city','postalcity','cityname','municipality'],addr:['address','fulladdress','streetaddress','unparsedaddress','propertyaddress','addressline1'],stNum:['streetnumber','streetno','housenumber'],stName:['streetname','street'],stSuf:['streetsuffix','streettype'],unit:['unitnumber','unit','unitno'],
+ remarks:['publicremarks','remarks','marketingremarks','propertydescription','description','listingremarks'],year:['yearbuilt','yrbuilt'],type:['propertysubtype','propertytype','subtype','type','proptype','class','structuretype']};
+const FUZZY=['price','sqft','lotSf','lotAc','remarks','addr','year'];
+function findCols(hdr){const n=hdr.map(norm),out={};
+  for(const[k,c]of Object.entries(COLS)){let ix=-1;for(const x of c){ix=n.indexOf(x);if(ix>=0)break}
+    if(ix<0&&FUZZY.includes(k))for(const x of c){if(x.length<4)continue;ix=n.findIndex(h=>h.includes(x)&&!h.includes('original')&&!h.includes('persq'));if(ix>=0)break}
+    out[k]=ix}
+  return out}
+const CITY={'monterey':'Monterey','del rey oaks':'Monterey','pacific grove':'Pacific Grove','carmel':'Carmel','carmel-by-the-sea':'Carmel','carmel by the sea':'Carmel','carmel highlands':'Carmel','carmel valley':'Carmel Valley','pebble beach':'Pebble Beach','seaside':'Seaside / Sand City','sand city':'Seaside / Sand City','marina':'Marina','salinas':'Salinas','prunedale':'Prunedale','aromas':'Prunedale','royal oaks':'Prunedale','las lomas':'Prunedale'};
+function guessCond(rem,year){const t=' '+String(rem).toLowerCase()+' ';
+  if(/fixer|tlc|handyman|investor special|contractor special|as[- ]is|needs work|needs (major )?repair|rehab|deferred maintenance|tear ?down|bring your (contractor|tools|vision)|sweat equity/.test(t))return 'fixer';
+  if(/needs updat|original condition|original kitchen|opportunity to update|cosmetic|dated|update to your taste|make it your own|some updating/.test(t))return 'light';
+  if(/remodel|renovat|updated|upgraded|turn[- ]?key|move[- ]in ready|new construction|newly built|brand new|like new|refreshed|newer/.test(t))return 'ready';
+  return numv(year)>=2008?'ready':'light'}
+function mapRow(r,c){const g=k=>c[k]>=0?String(r[c[k]]??'').trim():'';
+  const st=g('status').toLowerCase();
+  if(st&&!(/^(a|act|active|new|new listing|price change|back on market|bom|coming soon)$/.test(st)||(st.startsWith('active')&&!/contract|pending|contingent|kick/.test(st))))return null;
+  const type=g('type');if(/\bland\b|\blots?\b|commercial|business|industrial|lease|rental/i.test(type))return null;
+  const price=numv(g('price'));if(!price)return null;
+  const bv=g('baths');let baths=numv(bv);if(/[|\/]/.test(bv)){const p=bv.split(/[|\/]/).map(numv);baths=p[0]+(p[1]||0)*0.5}
+  if(!baths&&c.bathsFull>=0)baths=numv(g('bathsFull'))+numv(g('bathsHalf'))*0.5;
+  let lot=0;const ac=g('lotAc'),sf=g('lotSf');if(numv(ac))lot=numv(ac)*43560;else if(sf){lot=numv(sf);if(/ac/i.test(sf)||(lot>0&&lot<60&&/\./.test(sf)))lot=numv(sf)*43560}
+  const condo=/condo|town|apartment|co-?op|cooperative|attached|loft|stock/i.test(type);
+  let addr=g('addr');if(!addr)addr=[g('stNum'),g('stName'),g('stSuf')].filter(Boolean).join(' ')+(g('unit')?' #'+g('unit'):'');
+  if(addr&&addr===addr.toUpperCase())addr=titleCase(addr);
+  const cityRaw=g('city'),area=CITY[cityRaw.toLowerCase()]||(cityRaw?titleCase(cityRaw):'Monterey County');
+  const beds=numv(g('beds')),mlsNo=g('mls'),mls=(mlsNo||addr+'-'+price).replace(/[^A-Za-z0-9_-]/g,'');
+  return {mls,mlsNo,title:addr||`${beds} bd home in ${area}`,area,price,beds,baths,sqft:Math.round(numv(g('sqft'))),lot:Math.round(lot),cond:guessCond(g('remarks'),g('year')),out:condo?'patio':'yard',style:condo?2:mls.length%2};
+}
+
+function readCSV(file) {
+  file.text().then(t => {
+    const rows = parseCSV(t);
+    if (rows.length < 2) { flash('That file looks empty.'); return; }
+    const c = findCols(rows[0]), seen = new Set(), items = []; let skipped = 0;
+    for (const r of rows.slice(1)) { const h = mapRow(r, c); if (!h) { skipped++; continue; } if (seen.has(h.mls)) continue; seen.add(h.mls); items.push(h); }
+    const old = new Set(feed.items.map(h => h.mls));
+    preview = { file: file.name, items, skipped, c, isNew: items.filter(h => !old.has(h.mls)).length, leaving: feed.items.filter(h => !seen.has(h.mls)).length };
+    render();
+  }).catch(() => flash('Could not read that file.'));
+}
+
+function login(msg) {
+  $('#topbtns').innerHTML = '';
+  $('#app').innerHTML = `<section class="card" style="max-width:460px"><h2 style="font-size:26px;margin-bottom:12px">Sign in</h2><form id="lf"><label class="field"><span>Dashboard password</span><input id="pw" type="password" autocomplete="current-password"></label><button class="btn">Open dashboard</button>${msg ? `<p class="err">${esc(msg)}</p>` : ''}</form></section>`;
+  $('#pw').focus();
+  $('#lf').onsubmit = async e => { e.preventDefault(); KEY = $('#pw').value; try { await api('ping'); try { sessionStorage.setItem('k2mAdmin', KEY); } catch {} start(); } catch (err) { if (err.message !== 'auth') login(err.message); } };
+}
+
+async function start() {
+  $('#topbtns').innerHTML = `<a class="sm" href="/kiosk" style="display:inline-flex;align-items:center;text-decoration:none">Open kiosk</a><button class="sm" id="out">Sign out</button>`;
+  $('#out').onclick = () => { KEY = ''; try { sessionStorage.removeItem('k2mAdmin'); } catch {} login(); };
+  render();
+  try { [{ leads }, feed, { settings }] = await Promise.all([api('leads'), api('listings'), api('settings')]); render(); } catch (e) { if (e.message !== 'auth') flash(e.message); }
+}
+
+function leadsCSV() {
+  const cols = ['Date', 'Source', 'First', 'Last', 'Email', 'Phone', 'OK to text', 'Has agent', 'Moving', 'Areas', 'Budget', 'Beds', 'Baths', 'Condition', 'Outdoor', 'Lot', 'Email status', 'Top match'];
+  const q = v => /[",\n\t]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '');
+  return [cols.join('\t'), ...leads.map(L => [new Date(L.at).toLocaleString(), L.source, L.first, L.last, L.email, L.phone, L.okText ? 'yes' : 'no', L.answers.agent, WHEN[L.answers.when] || '', L.answers.areas.join(', '), L.priceLabel, L.answers.beds + '+', L.answers.baths + '+', L.answers.cond, L.answers.out, L.answers.lot, L.emailStatus, L.matches[0]?.title || ''].map(q).join('\t'))].join('\n');
+}
+
+function render() {
+  const tabs = [['leads', `Leads (${leads.length})`], ['listings', `Listings (${feed.items.length ? feed.items.filter(h => feed.overrides[h.mls] !== 'unavailable').length + ' active' : 'samples'})`], ['settings', 'Settings'], ['links', 'Links & embed']];
+  let body = '';
+  if (tab === 'leads') {
+    const st = { sent: ['Email sent', 'ok'], failed: ['Email failed', 'bad'], unsubscribed: ['Unsubscribed', ''], pending: ['Sending…', ''] };
+    body = `<div class="row" style="margin-bottom:14px"><button class="sm" id="copyAll" ${leads.length ? '' : 'disabled'}>Copy all as spreadsheet</button><button class="sm" id="refresh">Refresh</button></div>` +
+      (leads.length ? leads.map(L => {
+        const s = st[L.emailStatus] || [L.emailStatus, ''];
+        return `<div class="lead"><header><strong>${esc(L.name)}</strong><span><span class="tag">${esc(L.source)}</span>${L.answers.agent === 'yes' ? '<span class="tag warn">Has an agent</span>' : ''}<span class="tag ${s[1]}">${esc(s[0])}</span></span></header>
+        <div class="specs"><a href="mailto:${esc(L.email)}">${esc(L.email)}</a>${L.phone ? ` · <a href="tel:${esc(L.phone.replace(/[^\d+]/g, ''))}">${esc(L.phone)}</a>${L.okText ? ' · <a href="sms:' + esc(L.phone.replace(/[^\d+]/g, '')) + '">OK to text</a>' : ''}` : ''} · ${esc(new Date(L.at).toLocaleString())}</div>
+        <div class="specs">${esc(L.answers.areas.includes('any') ? 'Anywhere' : L.answers.areas.join(', '))} · ${esc(L.priceLabel)} · ${esc(L.answers.beds)}+ bd · ${esc(L.answers.baths)}+ ba · ${esc(WHEN[L.answers.when] || '')}</div>
+        ${L.emailError ? `<div class="specs err">${esc(L.emailError)}</div>` : ''}
+        <ol class="m">${L.matches.map(m => `<li>${esc(m.title)} · ${esc(m.area)} · ${money(m.price)} · ${esc(m.score)}%</li>`).join('')}</ol>
+        <div class="row" style="margin-top:10px"><button class="sm" data-resend="${esc(L.id)}">${L.emailStatus === 'sent' ? 'Send again' : 'Send email'}</button><button class="sm" data-del="${esc(L.id)}">Delete</button></div></div>`;
+      }).join('') : '<p class="note">No leads yet. They show up here as people finish the quiz, and you get an email alert for each one.</p>');
+  } else if (tab === 'listings') {
+    const P = preview, cnt = k => P ? P.items.filter(h => h.cond === k).length : 0;
+    const bad = !P ? '' : !P.items.length ? 'No active homes found in this file. Make sure it’s an export of active listings.' : P.c.price < 0 ? 'Couldn’t find a price column in this file.' : P.c.beds < 0 ? 'Couldn’t find a bedrooms column in this file.' : '';
+    const has = k => P.c[k] >= 0 || (k === 'baths' && P.c.bathsFull >= 0) || (k === 'addr' && P.c.stName >= 0) || (k === 'lot' && (P.c.lotSf >= 0 || P.c.lotAc >= 0));
+    body = `<div class="lead"><header><strong>MLS listings</strong><span class="tag">${feed.items.length ? feed.items.length + ' imported' : 'Using demo homes'}</span></header>
+      <div class="specs">${feed.at ? `Last import ${esc(new Date(feed.at).toLocaleString())} · ${esc(feed.file)}` : 'Export your active listings from MLSListings as a CSV and upload it here. Anything not in the file leaves the quiz automatically.'}</div>
+      <div class="row" style="margin-top:10px"><label class="btn" for="csv">Upload MLS CSV</label><input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain" hidden></div></div>
+      ${P ? `<div class="lead"><h3 style="font-size:22px;margin-bottom:6px">Ready to import ${P.items.length} active homes</h3>
+        <div class="specs">${esc(P.file)} · ${P.isNew} new · ${P.items.length - P.isNew} updated · ${P.leaving} no longer active will leave the quiz${P.skipped ? ` · ${P.skipped} rows skipped (not active, land, or no price)` : ''}</div>
+        <div class="specs">Condition guesses: ${cnt('ready')} move-in ready · ${cnt('light')} some updates · ${cnt('fixer')} fixer</div>
+        <div class="specs">Columns found: ${[['price', 'Price'], ['beds', 'Beds'], ['baths', 'Baths'], ['sqft', 'Sq ft'], ['lot', 'Lot'], ['city', 'City'], ['addr', 'Address'], ['remarks', 'Remarks'], ['year', 'Year built'], ['type', 'Type'], ['status', 'Status'], ['mls', 'MLS #']].map(([k, l]) => `${l} ${has(k) ? '✓' : '✗'}`).join(' · ')}</div>
+        ${bad ? `<p class="err">${bad}</p>` : ''}
+        ${P.items.length ? `<div class="scroll"><table class="prev"><tr><th>Address</th><th>Area</th><th>Price</th><th>Bd/Ba</th><th>Condition</th></tr>${P.items.slice(0, 6).map(h => `<tr><td>${esc(h.title)}</td><td>${esc(h.area)}</td><td>${money(h.price)}</td><td>${esc(h.beds)}/${esc(h.baths)}</td><td>${esc(CONDL[h.cond])}</td></tr>`).join('')}</table></div>` : ''}
+        <div class="row"><button class="btn" id="impGo" ${bad ? 'disabled' : ''}>Replace listings</button><button class="sm" id="impCx">Cancel</button></div></div>` : ''}
+      ${feed.items.length ? `<label class="field" style="margin-top:8px"><span>Search imported listings</span><input id="fq" value="${esc(feedQ)}" placeholder="Address, town or MLS #"></label><div id="fl"></div>` : ''}`;
+  } else if (tab === 'settings') {
+    const s = settings || {};
+    const f = (k, l, ph = '') => `<label class="field"><span>${l}</span><input name="${k}" value="${esc(s[k] || '')}" placeholder="${esc(ph)}"></label>`;
+    body = settings ? `<form id="sf"><h3 style="font-size:20px;margin-bottom:8px">This weekend</h3>
+      ${f('openHouse', 'Open house address (optional)', 'e.g. 25 Ocean View Blvd, Pacific Grove')}
+      <p class="note" style="margin-top:-6px">Shows in open house emails: “Great meeting you at the open house at …”. Clear it when you don’t have one.</p>
+      <h3 style="font-size:20px;margin:18px 0 8px">Your details in emails</h3>
+      <div class="grid2">${f('name', 'Name')}${f('email', 'Email (replies and lead alerts go here)')}${f('phone', 'Mobile')}${f('dre', 'DRE #')}${f('team', 'Team')}${f('brokerage', 'Brokerage')}</div>
+      ${f('address', 'Mailing address in the email footer (required by law)')}
+      <button class="btn">Save settings</button></form>` : '<p class="note">Loading…</p>';
+  } else {
+    const o = location.origin;
+    const snippet = `<div id="k2m-quiz"></div>\n<script src="${o}/embed.js" async><\/script>`;
+    const links = [['iPad kiosk (open houses)', o + '/kiosk', 'Open this in Safari on the iPad, then Share → Add to Home Screen.'], ['Public link (YouTube, Instagram, texts)', o + '/?src=youtube', 'Change "youtube" to tag where people came from, like instagram or flyer.'], ['Plain public link', o + '/', '']];
+    body = links.map(([l, u, n]) => `<div class="lrow"><span><strong>${l}</strong><br><code class="specs">${esc(u)}</code>${n ? `<br><span class="note">${n}</span>` : ''}</span><button class="sm" data-copy="${esc(u)}">Copy</button></div>`).join('') +
+      `<h3 style="font-size:20px;margin:22px 0 8px">Embed on keys2monterey.com</h3><p class="note">Paste into a Custom HTML block, or use the [k2m_quiz] shortcode from your theme.</p><textarea readonly id="snip">${esc(snippet)}</textarea><div class="row" style="margin-top:8px"><button class="sm" data-copy="${esc(snippet)}">Copy embed code</button></div>`;
+  }
+  $('#app').innerHTML = `<div class="tabs">${tabs.map(t => `<button class="tab" data-t="${t[0]}" aria-pressed="${tab === t[0]}">${t[1]}</button>`).join('')}</div><section class="card">${body}</section>`;
+  bind();
+}
+
+function renderFeedList() {
+  const el = $('#fl'); if (!el) return; const q = feedQ.toLowerCase();
+  const m = feed.items.filter(h => !q || (h.title + ' ' + h.area + ' ' + (h.mlsNo || '')).toLowerCase().includes(q));
+  el.innerHTML = m.slice(0, 50).map(h => { const off = feed.overrides[h.mls] === 'unavailable'; return `<div class="lrow"><span><strong>${esc(h.title)}</strong> ${off ? '<span class="tag warn">Not available</span>' : ''}<br><span class="specs">${esc(h.area)} · ${money(h.price)} · ${esc(h.beds)} bd / ${esc(h.baths)} ba · ${esc(CONDL[h.cond])}${h.mlsNo ? ' · MLS #' + esc(h.mlsNo) : ''}</span></span><button class="sm" data-ov="${esc(h.mls)}">${off ? 'Available again' : 'Not available'}</button></div>`; }).join('')
+    + (m.length > 50 ? `<p class="note">Showing 50 of ${m.length}. Search to find others.</p>` : '') + (m.length ? '' : '<p class="note">No matches.</p>');
+  el.querySelectorAll('[data-ov]').forEach(b => b.onclick = async () => { try { const k = b.dataset.ov; feed.overrides = (await api('override', { mls: k, unavailable: feed.overrides[k] !== 'unavailable' })).overrides; renderFeedList(); } catch (e) { flash(e.message); } });
+}
+
+function bind() {
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
+  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied ✓'; } catch { flash('Select the text and copy it.'); } });
+  const ca = $('#copyAll'); if (ca) ca.onclick = async () => { try { await navigator.clipboard.writeText(leadsCSV()); flash('Copied. Paste into Google Sheets or Excel.'); } catch { flash('Copy was blocked by the browser.'); } };
+  const rf = $('#refresh'); if (rf) rf.onclick = async () => { try { leads = (await api('leads')).leads; render(); flash('Up to date.'); } catch (e) { flash(e.message); } };
+  document.querySelectorAll('[data-resend]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Sending…'; try { const { lead } = await api('resend', { id: b.dataset.resend }); leads = leads.map(l => l.id === lead.id ? lead : l); render(); flash(lead.emailStatus === 'sent' ? 'Email sent.' : 'Send failed: ' + lead.emailError); } catch (e) { flash(e.message); render(); } });
+  document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; } try { await api('deleteLead', { id: b.dataset.del }); leads = leads.filter(l => l.id !== b.dataset.del); render(); } catch (e) { flash(e.message); } });
+  const csv = $('#csv'); if (csv) csv.onchange = () => { const f = csv.files[0]; if (f) readCSV(f); csv.value = ''; };
+  const go = $('#impGo'); if (go) go.onclick = async () => { go.disabled = true; go.textContent = 'Importing…'; try { const r = await api('import', { file: preview.file, items: preview.items }); feed = await api('listings'); preview = null; render(); flash(`Imported ${r.count} active listings.`); } catch (e) { go.disabled = false; go.textContent = 'Try again'; flash(e.message); } };
+  const cx = $('#impCx'); if (cx) cx.onclick = () => { preview = null; render(); };
+  const fq = $('#fq'); if (fq) fq.oninput = () => { feedQ = fq.value; renderFeedList(); };
+  renderFeedList();
+  const sf = $('#sf'); if (sf) sf.onsubmit = async e => { e.preventDefault(); try { settings = (await api('settings', Object.fromEntries(new FormData(sf)))).settings; flash('Settings saved.'); } catch (err) { flash(err.message); } };
+}
+
+KEY ? start() : login();
+}
+</script>
+</body>
+</html>

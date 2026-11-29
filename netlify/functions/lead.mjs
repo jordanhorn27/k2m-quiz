@@ -1,0 +1,71 @@
+// POST /api/lead: save a quiz lead, match homes on the server, email the guest, alert Jordan.
+import { store, getActiveListings, getSettings, json, sendEmail, emailKey, unsubUrl, siteUrl } from './lib/util.mjs';
+import { cleanAnswers, matches, toMatch, PRICES } from '../../public/shared.js';
+import { renderMatchEmail, renderLeadAlert } from './lib/email.mjs';
+
+const clip = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+export default async (req, context) => {
+  if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
+  let b; try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
+  const s = store();
+
+  const answers = cleanAnswers(b.answers);
+  const first = clip(b.first, 40), last = clip(b.last, 40);
+  const email = String(b.email || '').trim().slice(0, 120);
+  const phone = String(b.phone || '').replace(/[^\d+()\-. ]/g, '').slice(0, 20);
+  const source = String(b.source || 'web').toLowerCase().replace(/[^a-z0-9-]/g, '').slice(0, 24) || 'web';
+  const all = await getActiveListings(s);
+  const m = matches(all, answers);
+  const result = { matches: m.list.map(toMatch), relaxed: m.relaxed };
+
+  // Bots fill the hidden field. Show them matches, store and send nothing.
+  if (b.hp) return json({ ...result, emailed: true });
+  if (!first || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || b.okEmail !== true) return json({ error: 'Please check your name and email.' }, 400);
+
+  // Rate limits: 30 per hour per network (an open house shares one), 300 per day overall.
+  const hour = new Date().toISOString().slice(0, 13), day = hour.slice(0, 10);
+  const ipKey = `rl/${day}/${hour}-${String(context?.ip || 'x').replace(/[^a-f0-9.:]/gi, '')}`;
+  const dayKey = `rl/${day}/total`;
+  const [ipN, dayN] = await Promise.all([s.get(ipKey, { type: 'json' }), s.get(dayKey, { type: 'json' })]);
+  if ((ipN || 0) >= 30 || (dayN || 0) >= 300) return json({ error: 'Too many requests. Please try again later.' }, 429);
+  await Promise.all([s.setJSON(ipKey, (ipN || 0) + 1), s.setJSON(dayKey, (dayN || 0) + 1)]);
+
+  const st = await getSettings(s);
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const L = {
+    id, at: new Date().toISOString(), source, first, last, name: [first, last].filter(Boolean).join(' '), email, phone,
+    okEmail: true, okText: !!b.okText && !!phone, answers, priceLabel: PRICES[answers.price][0],
+    matches: result.matches, relaxed: result.relaxed, emailStatus: 'pending',
+  };
+
+  const unsub = await s.get(`unsub/${emailKey(email)}`);
+  if (unsub) L.emailStatus = 'unsubscribed';
+  else {
+    try {
+      const e = renderMatchEmail({
+        lead: { first, agent: answers.agent, areas: answers.areas, price: L.priceLabel, beds: answers.beds, baths: answers.baths, cond: answers.cond, out: answers.out },
+        matches: result.matches, relaxed: result.relaxed, source, openHouse: st.openHouse,
+        agent: st, unsubscribeUrl: unsubUrl(email),
+      });
+      L.emailId = await sendEmail({
+        to: email, subject: e.subject, html: e.html, text: e.text, replyTo: st.email,
+        headers: { 'List-Unsubscribe': `<${unsubUrl(email)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
+      });
+      L.emailStatus = 'sent';
+    } catch (err) {
+      L.emailStatus = 'failed'; L.emailError = String(err.message || err).slice(0, 300);
+    }
+  }
+  await s.setJSON(`leads/${id}`, L);
+
+  // Heads-up to Jordan (best effort).
+  try {
+    const a = renderLeadAlert(L, L.emailStatus === 'sent' ? 'sent' : `${L.emailStatus}${L.emailError ? ' - ' + L.emailError : ''}`, `${siteUrl()}/admin`);
+    await sendEmail({ to: st.email, subject: a.subject, html: a.html, text: a.text, replyTo: email });
+  } catch {}
+
+  return json({ ...result, emailed: L.emailStatus === 'sent' });
+};
+
+export const config = { path: '/api/lead' };
