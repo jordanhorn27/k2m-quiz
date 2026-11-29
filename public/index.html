@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#181818">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Kiosk (open houses): dark, orange + purple. Web + embed: Keys To Monterey site palette. */
 :root{color-scheme:dark;--sea:#181818;--card:#232323;--ink:#F7F7F7;--body:#F7F7F7;--mute:#b8b8b8;--line:#3a3a3a;--coral:#FF5722;--coralInk:#181818;--purple:#673AB7;--hover:#FFEB3B;--tint:#2c2c2c;--sel:color-mix(in srgb,#FF5722 12%,#232323);--font:Figtree,system-ui,sans-serif}
@@ -69,6 +69,13 @@ button{cursor:pointer}
 .match:first-of-type{border-top:0}
 .score{display:inline-block;background:var(--purple);color:#fff;font-weight:700;border-radius:999px;padding:2px 12px;font-size:14px;margin-bottom:6px}
 :root[data-skin=site] .score{background:var(--sel);color:var(--coral)}
+/* Embed on keys2monterey.com: match the site exactly (regular-weight serif, one clean card, site buttons). */
+:root[data-mode=embed] h1,:root[data-mode=embed] h2,:root[data-mode=embed] h3{font-weight:400;letter-spacing:-.01em}
+:root[data-mode=embed] .card{border-radius:20px;border-color:#E4E2DA;box-shadow:none}
+:root[data-mode=embed] .btn{font-weight:600;font-size:16px;min-height:52px}
+:root[data-mode=embed] .opt{font-weight:500}
+:root[data-mode=embed] .bar{background:rgba(30,74,66,.14)}
+:root[data-mode=embed] .bar[hidden]{display:none}
 .match h3{font-size:24px;margin-bottom:4px}
 .price{font-weight:700;font-size:20px;white-space:nowrap;color:var(--ink)}
 .specs{color:var(--mute);font-size:15px;margin:2px 0 8px}
@@ -130,7 +137,7 @@ function house(style, seed) {
 }
 
 const TOTAL = Q.length + 3;
-function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; }
+function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; if (MODE === 'embed') $('.bar').hidden = i < 0; }
 function poke() { clearTimeout(idle); if (KIOSK && i >= Q.length) idle = setTimeout(reset, 120000); }
 function reset() { clearTimeout(adv); A = { areas: [] }; i = -1; render(); }
 function flash(t) { $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 7000); }
