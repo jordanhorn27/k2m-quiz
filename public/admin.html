@@ -165,16 +165,16 @@ function render() {
   const tabs = [['leads', `Leads (${leads.length})`], ['listings', `Listings (${feed.items.length ? feed.items.filter(h => feed.overrides[h.mls] !== 'unavailable').length + ' active' : 'samples'})`], ['settings', 'Settings'], ['links', 'Links & embed']];
   let body = '';
   if (tab === 'leads') {
-    const st = { sent: ['Email sent', 'ok'], failed: ['Email failed', 'bad'], unsubscribed: ['Unsubscribed', ''], pending: ['Sending…', ''] };
+    const st = { sent: ['Email sent', 'ok'], failed: ['Email failed', 'bad'], unsubscribed: ['Unsubscribed', ''], pending: ['Sending…', ''], canceled: ['Email canceled', ''] };
     body = `<div class="row" style="margin-bottom:14px"><button class="sm" id="copyAll" ${leads.length ? '' : 'disabled'}>Copy all as spreadsheet</button><button class="sm" id="refresh">Refresh</button></div>` +
       (leads.length ? leads.map(L => {
-        const s = st[L.emailStatus] || [L.emailStatus, ''];
+        const s = L.emailStatus === 'scheduled' ? [new Date(L.scheduledFor) > new Date() ? 'Sends at ' + new Date(L.scheduledFor).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Email sent', 'ok'] : st[L.emailStatus] || [L.emailStatus, ''];
         return `<div class="lead"><header><strong>${esc(L.name)}</strong><span><span class="tag">${esc(L.source)}</span>${L.answers.agent === 'yes' ? '<span class="tag warn">Has an agent</span>' : ''}<span class="tag ${s[1]}">${esc(s[0])}</span></span></header>
         <div class="specs"><a href="mailto:${esc(L.email)}">${esc(L.email)}</a>${L.phone ? ` · <a href="tel:${esc(L.phone.replace(/[^\d+]/g, ''))}">${esc(L.phone)}</a>${L.okText ? ' · <a href="sms:' + esc(L.phone.replace(/[^\d+]/g, '')) + '">OK to text</a>' : ''}` : ''} · ${esc(new Date(L.at).toLocaleString())}</div>
         <div class="specs">${esc(L.answers.areas.includes('any') ? 'Anywhere' : L.answers.areas.join(', '))} · ${esc(L.priceLabel)} · ${esc(L.answers.beds)}+ bd · ${esc(L.answers.baths)}+ ba · ${esc(WHEN[L.answers.when] || '')}</div>
         ${L.emailError ? `<div class="specs err">${esc(L.emailError)}</div>` : ''}
         <ol class="m">${L.matches.map(m => `<li>${esc(m.title)} · ${esc(m.area)} · ${money(m.price)} · ${esc(m.score)}%</li>`).join('')}</ol>
-        <div class="row" style="margin-top:10px"><button class="sm" data-resend="${esc(L.id)}">${L.emailStatus === 'sent' ? 'Send again' : 'Send email'}</button><button class="sm" data-del="${esc(L.id)}">Delete</button></div></div>`;
+        <div class="row" style="margin-top:10px"><button class="sm" data-resend="${esc(L.id)}">${L.emailStatus === 'scheduled' && new Date(L.scheduledFor) > new Date() ? 'Send now' : L.emailStatus === 'sent' || L.emailStatus === 'scheduled' ? 'Send again' : 'Send email'}</button>${L.emailStatus === 'scheduled' && new Date(L.scheduledFor) > new Date() ? `<button class="sm" data-cancel="${esc(L.id)}">Cancel email</button>` : ''}<button class="sm" data-del="${esc(L.id)}">Delete</button></div></div>`;
       }).join('') : '<p class="note">No leads yet. They show up here as people finish the quiz, and you get an email alert for each one.</p>');
   } else if (tab === 'listings') {
     const P = preview, cnt = k => P ? P.items.filter(h => h.cond === k).length : 0;
@@ -196,6 +196,8 @@ function render() {
     body = settings ? `<form id="sf"><h3 style="font-size:20px;margin-bottom:8px">This weekend</h3>
       ${f('openHouse', 'Open house address (optional)', 'e.g. 25 Ocean View Blvd, Pacific Grove')}
       <p class="note" style="margin-top:-6px">Shows in open house emails: “Great meeting you at the open house at …”. Clear it when you don’t have one.</p>
+      ${f('kioskDelay', 'Open house email delay (minutes)', '30')}
+      <p class="note" style="margin-top:-6px">Open house guests get their matches this long after finishing, so it doesn’t arrive while you’re standing there. Website and YouTube leads always get theirs right away. 0 = send immediately.</p>
       <h3 style="font-size:20px;margin:18px 0 8px">Your details in emails</h3>
       <div class="grid2">${f('name', 'Name')}${f('email', 'Email (replies and lead alerts go here)')}${f('phone', 'Mobile')}${f('dre', 'DRE #')}${f('team', 'Team')}${f('brokerage', 'Brokerage')}</div>
       ${f('address', 'Mailing address in the email footer (required by law)')}
@@ -225,6 +227,7 @@ function bind() {
   const ca = $('#copyAll'); if (ca) ca.onclick = async () => { try { await navigator.clipboard.writeText(leadsCSV()); flash('Copied. Paste into Google Sheets or Excel.'); } catch { flash('Copy was blocked by the browser.'); } };
   const rf = $('#refresh'); if (rf) rf.onclick = async () => { try { leads = (await api('leads')).leads; render(); flash('Up to date.'); } catch (e) { flash(e.message); } };
   document.querySelectorAll('[data-resend]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Sending…'; try { const { lead } = await api('resend', { id: b.dataset.resend }); leads = leads.map(l => l.id === lead.id ? lead : l); render(); flash(lead.emailStatus === 'sent' ? 'Email sent.' : 'Send failed: ' + lead.emailError); } catch (e) { flash(e.message); render(); } });
+  document.querySelectorAll('[data-cancel]').forEach(b => b.onclick = async () => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to cancel'; return; } try { const { lead } = await api('cancelEmail', { id: b.dataset.cancel }); leads = leads.map(l => l.id === lead.id ? lead : l); render(); flash('Email canceled.'); } catch (e) { flash(e.message); } });
   document.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = 'Tap again to delete'; return; } try { await api('deleteLead', { id: b.dataset.del }); leads = leads.filter(l => l.id !== b.dataset.del); render(); } catch (e) { flash(e.message); } });
   const csv = $('#csv'); if (csv) csv.onchange = () => { const f = csv.files[0]; if (f) readCSV(f); csv.value = ''; };
   const go = $('#impGo'); if (go) go.onclick = async () => { go.disabled = true; go.textContent = 'Importing…'; try { const r = await api('import', { file: preview.file, items: preview.items }); feed = await api('listings'); preview = null; render(); flash(`Imported ${r.count} active listings.`); } catch (e) { go.disabled = false; go.textContent = 'Try again'; flash(e.message); } };

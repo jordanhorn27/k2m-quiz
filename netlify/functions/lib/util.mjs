@@ -5,7 +5,7 @@ import { SAMPLE } from '../../../public/shared.js';
 export const DEFAULT_SETTINGS = {
   name: 'Jordan Horn', email: 'Jordan@Keys2Monterey.com', phone: '831.676.6101', dre: '02339485',
   team: 'Langham Properties', brokerage: 'Monterey Coast Realty',
-  address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '',
+  address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '', kioskDelay: '30',
 };
 
 export const env = k => (globalThis.Netlify?.env?.get?.(k)) ?? process.env[k] ?? '';
@@ -43,16 +43,27 @@ export function checkAdmin(req) {
 }
 
 /** Send through Resend. Returns the Resend id or throws. */
-export async function sendEmail({ to, subject, html, text, replyTo, headers }) {
+export async function sendEmail({ to, subject, html, text, replyTo, headers, scheduledAt }) {
   const key = env('RESEND_API_KEY');
   if (!key) throw new Error('RESEND_API_KEY is not set');
   const from = env('FROM_EMAIL') || 'Jordan Horn <jordan@keys2monterey.com>';
   const r = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo, headers }),
+    body: JSON.stringify({ from, to: [to], subject, html, text, reply_to: replyTo, headers, ...(scheduledAt ? { scheduled_at: scheduledAt } : {}) }),
   });
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.message || `Resend error ${r.status}`);
   return body.id;
 }
+
+/** Cancel a scheduled Resend email (best effort). */
+export async function cancelEmail(id) {
+  const key = env('RESEND_API_KEY');
+  if (!key || !id) return false;
+  const r = await fetch(`https://api.resend.com/emails/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: { Authorization: `Bearer ${key}` } });
+  return r.ok;
+}
+
+/** Minutes to hold open house emails so guests don't get them while still standing there. */
+export const kioskDelayMinutes = st => Math.min(1440, Math.max(0, Math.round(Number(st.kioskDelay ?? 30) || 0)));

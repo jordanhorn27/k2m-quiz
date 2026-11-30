@@ -1,5 +1,5 @@
 // /api/admin?action=…: password-protected agent dashboard API.
-import { store, json, checkAdmin, getSettings, DEFAULT_SETTINGS, getActiveListings, sendEmail, unsubUrl, emailKey } from './lib/util.mjs';
+import { store, json, checkAdmin, getSettings, DEFAULT_SETTINGS, getActiveListings, sendEmail, cancelEmail, unsubUrl, emailKey } from './lib/util.mjs';
 import { renderMatchEmail } from './lib/email.mjs';
 
 const num = v => (Number.isFinite(+v) ? +v : 0);
@@ -31,10 +31,21 @@ export default async (req) => {
         lead: { first: L.first, agent: L.answers.agent, areas: L.answers.areas, price: L.priceLabel, beds: L.answers.beds, baths: L.answers.baths, cond: L.answers.cond, out: L.answers.out },
         matches: L.matches, relaxed: L.relaxed, source: L.source, openHouse: st.openHouse, agent: st, unsubscribeUrl: unsubUrl(L.email),
       });
+      if (L.emailStatus === 'scheduled' && L.emailId) await cancelEmail(L.emailId).catch(() => false);
       try {
         L.emailId = await sendEmail({ to: L.email, subject: e.subject, html: e.html, text: e.text, replyTo: st.email, headers: { 'List-Unsubscribe': `<${unsubUrl(L.email)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' } });
-        L.emailStatus = 'sent'; delete L.emailError;
+        L.emailStatus = 'sent'; delete L.emailError; delete L.scheduledFor;
       } catch (err) { L.emailStatus = 'failed'; L.emailError = String(err.message || err).slice(0, 300); }
+      await s.setJSON(key, L);
+      return json({ lead: L });
+    }
+
+    case 'cancelEmail': {
+      const key = `leads/${str(body.id, 60)}`, L = await s.get(key, { type: 'json' });
+      if (!L) return json({ error: 'Lead not found' }, 404);
+      if (L.emailStatus !== 'scheduled') return json({ error: 'That email already went out.' }, 409);
+      if (!(await cancelEmail(L.emailId).catch(() => false))) return json({ error: 'Could not cancel. It may have just sent.' }, 409);
+      L.emailStatus = 'canceled'; delete L.scheduledFor;
       await s.setJSON(key, L);
       return json({ lead: L });
     }

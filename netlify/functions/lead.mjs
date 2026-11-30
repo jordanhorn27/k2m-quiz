@@ -1,5 +1,5 @@
 // POST /api/lead: save a quiz lead, match homes on the server, email the guest, alert Jordan.
-import { store, getActiveListings, getSettings, json, sendEmail, emailKey, unsubUrl, siteUrl } from './lib/util.mjs';
+import { store, getActiveListings, getSettings, json, sendEmail, emailKey, unsubUrl, siteUrl, kioskDelayMinutes } from './lib/util.mjs';
 import { cleanAnswers, matches, toMatch, PRICES } from '../../public/shared.js';
 import { renderMatchEmail, renderLeadAlert } from './lib/email.mjs';
 
@@ -49,11 +49,14 @@ export default async (req, context) => {
         matches: result.matches, relaxed: result.relaxed, source, openHouse: st.openHouse,
         agent: st, unsubscribeUrl: unsubUrl(email),
       });
+      // Open house guests get their email after a delay, so it doesn't land while they're still talking to you.
+      const delay = source === 'open-house' ? kioskDelayMinutes(st) : 0;
+      const scheduledAt = delay ? new Date(Date.now() + delay * 60000).toISOString() : undefined;
       L.emailId = await sendEmail({
-        to: email, subject: e.subject, html: e.html, text: e.text, replyTo: st.email,
+        to: email, subject: e.subject, html: e.html, text: e.text, replyTo: st.email, scheduledAt,
         headers: { 'List-Unsubscribe': `<${unsubUrl(email)}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
       });
-      L.emailStatus = 'sent';
+      if (scheduledAt) { L.emailStatus = 'scheduled'; L.scheduledFor = scheduledAt; } else L.emailStatus = 'sent';
     } catch (err) {
       L.emailStatus = 'failed'; L.emailError = String(err.message || err).slice(0, 300);
     }
@@ -62,11 +65,12 @@ export default async (req, context) => {
 
   // Heads-up to Jordan (best effort).
   try {
-    const a = renderLeadAlert(L, L.emailStatus === 'sent' ? 'sent' : `${L.emailStatus}${L.emailError ? ' - ' + L.emailError : ''}`, `${siteUrl()}/admin`);
+    const when = L.scheduledFor ? new Date(L.scheduledFor).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : '';
+    const a = renderLeadAlert(L, L.emailStatus === 'sent' ? 'sent' : L.emailStatus === 'scheduled' ? `scheduled for ${when} (cancel or send now from the dashboard)` : `${L.emailStatus}${L.emailError ? ' - ' + L.emailError : ''}`, `${siteUrl()}/admin`);
     await sendEmail({ to: st.email, subject: a.subject, html: a.html, text: a.text, replyTo: email });
   } catch {}
 
-  return reply(L.emailStatus === 'sent');
+  return reply(L.emailStatus === 'sent' || L.emailStatus === 'scheduled');
 };
 
 export const config = { path: '/api/lead' };

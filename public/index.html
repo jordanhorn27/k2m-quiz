@@ -216,13 +216,15 @@ function renderResults(app) {
   const areas = A.areas.includes('any') ? ['Open to anywhere'] : A.areas;
   const chips = [...areas, label('price', A.price), A.beds ? `${A.beds}+ bd` : '', A.baths ? `${A.baths}+ ba` : '', label('cond', A.cond), A.out !== 'any' ? label('out', A.out) : ''].filter(Boolean);
   const who = esc((AGENT.name || 'We').split(' ')[0]);
-  const msg = A.emailed
+  const msg = A.emailed && KIOSK
+    ? `${who} will email your matches to <strong>${esc(A.email)}</strong> a little later today.`
+    : A.emailed
     ? `Your ${n === 1 ? 'top match is' : n ? `${n} best-fit homes are` : 'matches are'} on the way to <strong>${esc(A.email)}</strong>.`
     : `${who} will email your matches to <strong>${esc(A.email)}</strong> shortly.`;
   app.innerHTML = `<section class="card done"><svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M19 33l9 9 17-19"/></svg>
-  <h2>You're all set, ${esc(A.first)}!</h2><p class="sub">${msg}${m.relaxed && A.emailed ? ` Nothing on the market hits every box right now, so we sent the closest ones, and ${who} will keep watching for new listings.` : ''}</p>
+  <h2>You're all set, ${esc(A.first)}!</h2><p class="sub">${msg}${m.relaxed && A.emailed ? ` Nothing on the market hits every box right now, so ${KIOSK ? "you'll get" : 'we sent'} the closest ones, and ${who} will keep watching for new listings.` : ''}</p>
   <div class="told"><div class="step">What you're looking for</div><div class="chips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div></div>
-  <p class="note">Give it a minute or two. Don't see it? Check Spam or Promotions.</p>
+  <p class="note">${KIOSK ? 'Keep an eye on your inbox, and check Spam or Promotions just in case.' : "Give it a minute or two. Don't see it? Check Spam or Promotions."}</p>
   <div class="nav"><span></span><button class="btn go" id="done">${KIOSK ? 'Done · thank you!' : 'Start over'}</button></div></section>`;
   $('#done').onclick = reset;
 }
