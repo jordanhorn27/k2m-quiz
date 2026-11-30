@@ -14,7 +14,6 @@ export const Q = [
   { k: 'areas', multi: true, t: 'Where would you love to live?', s: 'Pick as many as you like, then tap Next.', o: [...AREAS.map(a => [a, a]), ['any', 'Open to anywhere']] },
   { k: 'beds', t: 'How many bedrooms?', o: [[1, '1+'], [2, '2+'], [3, '3+'], [4, '4+'], [5, '5+']] },
   { k: 'baths', t: 'How many bathrooms?', o: [[1, '1+'], [2, '2+'], [3, '3+']] },
-  { k: 'cond', t: 'What condition are you after?', o: [['ready', 'Move-in ready', 'Nothing to do'], ['light', 'Some updates are fine', 'Paint, floors, a kitchen refresh'], ['any', 'Bring on a project', 'Fixers welcome']] },
   { k: 'out', t: 'Outdoor space?', o: [['yard', 'Need a backyard'], ['patio', 'A patio or balcony is enough'], ['any', "Doesn't matter"]] },
   { k: 'lot', t: 'Lot size?', o: [['any', 'No preference'], ['std', 'Standard lot'], ['big', 'Big lot', '¼ acre or more'], ['acre', 'Acreage', '1 acre or more']] },
   { k: 'when', t: 'When are you hoping to move?', o: [['now', 'Within 3 months'], ['soon', '3–6 months'], ['later', '6–12 months'], ['looking', 'Just looking']] },
@@ -52,7 +51,7 @@ export function cleanAnswers(a = {}) {
   const out = {
     areas: areas.length ? areas : ['any'],
     beds: Number(pick('beds', a.beds) ?? 1), baths: Number(pick('baths', a.baths) ?? 1),
-    cond: pick('cond', a.cond) ?? 'any', out: pick('out', a.out) ?? 'any', lot: pick('lot', a.lot) ?? 'any',
+    cond: 'any', out: pick('out', a.out) ?? 'any', lot: pick('lot', a.lot) ?? 'any',
     when: pick('when', a.when) ?? 'looking', agent: pick('agent', a.agent) ?? 'no',
     price: Number(pick('price', a.price) ?? 4),
   };
@@ -61,11 +60,10 @@ export function cleanAnswers(a = {}) {
 
 export function score(h, A) {
   const p = PRICES[A.price], why = []; let s = 0;
-  if (h.price <= p[2]) { s += 10; why.push('Within your budget'); } else if (h.price <= p[2] * 1.05) s += 4;
-  if (h.beds >= A.beds) { s += 25; why.push(`${h.beds} bedrooms`); } else if (h.beds === A.beds - 1) s += 10;
-  if (h.baths >= A.baths) { s += 15; why.push(`${h.baths} baths`); } else if (h.baths >= A.baths - 1) s += 6;
-  const c = { ready: { ready: 20, light: 8, fixer: 0 }, light: { ready: 20, light: 20, fixer: 6 }, any: { ready: 20, light: 20, fixer: 20 } }[A.cond][h.cond] ?? 0;
-  s += c; if (c === 20) why.push({ ready: 'Move-in ready', light: 'Light updates', fixer: 'Project potential' }[h.cond]);
+  // Weights: budget 20, beds 30, baths 20, outdoor space 15, lot 15 = 100. (Condition isn't in the MLS export, so it's not scored.)
+  if (h.price <= p[2]) { s += 20; why.push('Within your budget'); } else if (h.price <= p[2] * 1.05) s += 8;
+  if (h.beds >= A.beds) { s += 30; why.push(`${h.beds} bedrooms`); } else if (h.beds === A.beds - 1) s += 12;
+  if (h.baths >= A.baths) { s += 20; why.push(`${h.baths} baths`); } else if (h.baths >= A.baths - 1) s += 8;
   const o = { yard: { yard: 15, patio: 4, none: 0 }, patio: { yard: 15, patio: 15, none: 5 }, any: { yard: 15, patio: 15, none: 15 } }[A.out][h.out] ?? 0;
   s += o; if (o === 15 && A.out !== 'any') why.push(h.out === 'yard' ? 'Has a backyard' : 'Patio / balcony');
   const lotOk = A.lot === 'any' || (A.lot === 'std' ? h.lot > 0 && h.lot < 10890 : h.lot >= LOTS[A.lot]);

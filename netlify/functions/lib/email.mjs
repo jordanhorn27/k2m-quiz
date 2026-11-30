@@ -71,7 +71,7 @@ function matchCard(m, i, d) {
   <h2 style="margin:12px 0 2px;font-family:${SERIF};font-size:24px;line-height:29px;font-weight:700;color:${C.ink}">${esc(m.title)}</h2>
   <p style="margin:0;font-family:${SANS};font-size:15px;line-height:22px;color:${C.mute}">${esc(m.area)}${m.mls ? ` &middot; MLS #${esc(m.mls)}` : ''}</p>${m.office ? `\n  <p style="margin:2px 0 0;font-family:${SANS};font-size:13px;line-height:19px;color:${C.mute}">Listed by ${esc(m.office)}</p>` : ''}
   <p class="price" style="margin:12px 0 10px;font-family:${SERIF};font-size:30px;line-height:34px;font-weight:700;color:${C.ink}">${money(m.price)}</p>
-  <p style="margin:0 0 14px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink}">${specs.map(esc).join(' &nbsp;&middot;&nbsp; ')}${m.cond ? ` &nbsp;&middot;&nbsp; ${esc(COND[m.cond] || '')}` : ''}</p>
+  <p style="margin:0 0 14px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink}">${specs.map(esc).join(' &nbsp;&middot;&nbsp; ')}</p>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.soft};border-radius:12px"><tr><td style="padding:14px 16px">
     <p style="margin:0 0 6px;font-family:${SANS};font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:${C.mute}">Why it fits you</p>
     ${(m.why || []).slice(0, 4).map(w => `<p style="margin:0 0 4px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink}"><span style="color:${C.orange};font-weight:700">&#10003;</span>&nbsp; ${esc(w)}</p>`).join('')}
@@ -95,11 +95,11 @@ function summarySentence(L) {
   const areas = (L.areas || []).includes('any') || !(L.areas || []).length ? 'anywhere in Monterey County' : list(L.areas.map(a => NICK[a] || a));
   const parts = [areas.startsWith('anywhere') ? `a property ${areas}` : `a property in ${areas}`];
   const b = budget(L.price); if (b) parts.push(b);
-  const cond = { ready: "that's move-in ready", light: 'that may need a few updates', any: 'in any condition' }[L.cond] || '';
+  const cond = { ready: "that's move-in ready", light: 'that may need a few updates' }[L.cond] || '';
   const out = L.out === 'yard' ? 'a backyard' : L.out === 'patio' ? 'at least a patio or balcony' : '';
   let home = `at least a ${L.beds || 1}-bedroom, ${L.baths || 1}+ bathroom home`;
   if (cond) home += ` ${cond}`;
-  if (out) home += L.cond === 'any' || !cond ? `, with ${out}` : ` and has ${out}`;
+  if (out) home += cond ? ` and has ${out}` : ` with ${out}`;
   parts.push(home);
   return `I have you down as looking for ${parts.slice(0, -1).join(', ')}, and ${parts[parts.length - 1]}.`;
 }

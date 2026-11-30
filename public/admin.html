@@ -93,7 +93,7 @@ const COLS={mls:['mlsnumber','mls','mlsno','ml','mlnumber','listingid','listingn
  price:['listprice','currentprice','price','askingprice','listpricecurrent'],beds:['bedroomstotal','bedrooms','beds','bedstotal','totalbedrooms','br','bd'],
  baths:['bathroomstotal','bathstotal','bathrooms','baths','totalbaths','bathroomstotaldecimal','bathroomstotalinteger','ba'],bathsFull:['bathroomsfull','bathsfull','fullbaths'],bathsHalf:['bathroomshalf','bathshalf','halfbaths'],
  sqft:['livingarea','sqft','squarefeet','approxsqft','sqftapprox','buildingsqft','sqftliving','totalsqft','livingsqft'],lotSf:['lotsizesquarefeet','lotsqft','lotsizesqft','lotsf','lotsize','lotsizearea'],lotAc:['lotsizeacres','lotacres','acres','acreage'],
- city:['city','postalcity','cityname','municipality'],addr:['address','fulladdress','streetaddress','unparsedaddress','propertyaddress','addressline1'],stNum:['streetnumber','streetno','housenumber'],stName:['streetname','street'],stSuf:['streetsuffix','streettype'],unit:['unitnumber','unit','unitno'],
+ city:['city','postalcity','cityname','municipality'],addr:['address','fulladdress','streetaddress','unparsedaddress','propertyaddress','addressline1'],stNum:['streetnumber','streetno','housenumber'],dirPre:['streetdirprefix','streetdirectionprefix'],dirSuf:['streetdirsuffix','streetdirectionsuffix'],stName:['streetname','street'],stSuf:['streetsuffix','streettype'],unit:['unitnumber','unit','unitno'],
  remarks:['publicremarks','remarks','marketingremarks','propertydescription','description','listingremarks'],year:['yearbuilt','yrbuilt'],office:['listofficename','listingofficename','listingoffice','listoffice','officename','listbrokerage','listingbrokerage','listingbroker','brokerage','listingfirm','listfirm'],idx:['internetentirelistingdisplayyn','internetdisplay','internetlistingdisplay','displayoninternet','idxparticipationyn','idxparticipation','idxflag','idx','internetyn'],addrOk:['internetaddressdisplayyn','addressdisplay','displayaddress','internetaddressdisplay'],type:['propertysubtype','propertytype','subtype','type','proptype','class','structuretype']};
 const FUZZY=['price','sqft','lotSf','lotAc','remarks','addr','year','office'];
 function findCols(hdr){const n=hdr.map(norm),out={};
@@ -115,16 +115,18 @@ function mapRow(r,c){const g=k=>c[k]>=0?String(r[c[k]]??'').trim():'';
   const type=g('type');if(/\bland\b|\blots?\b|commercial|business|industrial|lease|rental/i.test(type))return null;
   const price=numv(g('price'));if(!price)return null;
   const bv=g('baths');let baths=numv(bv);if(/[|\/]/.test(bv)){const p=bv.split(/[|\/]/).map(numv);baths=p[0]+(p[1]||0)*0.5}
-  if(!baths&&c.bathsFull>=0)baths=numv(g('bathsFull'))+numv(g('bathsHalf'))*0.5;
+  // Prefer full + half (BathsTotal often counts a half bath as a whole one)
+  if(c.bathsFull>=0&&numv(g('bathsFull'))>0)baths=numv(g('bathsFull'))+numv(g('bathsHalf'))*0.5;
   let lot=0;const ac=g('lotAc'),sf=g('lotSf');if(numv(ac))lot=numv(ac)*43560;else if(sf){lot=numv(sf);if(/ac/i.test(sf)||(lot>0&&lot<60&&/\./.test(sf)))lot=numv(sf)*43560}
   const condo=/condo|town|apartment|co-?op|cooperative|attached|loft|stock/i.test(type);
-  let addr=g('addr');if(!addr)addr=[g('stNum'),g('stName'),g('stSuf')].filter(Boolean).join(' ')+(g('unit')?' #'+g('unit'):'');
+  let addr=g('addr');if(!addr){const n=g('stNum');addr=[n&&n!=='0'?n:'',g('dirPre'),g('stName'),g('stSuf'),g('dirSuf')].filter(Boolean).join(' ')+(g('unit')?' #'+g('unit'):'')}
   if(addr&&addr===addr.toUpperCase())addr=titleCase(addr);
   if(c.addrOk>=0&&no(g('addrOk')))addr='';
   const cityRaw=g('city'),area=CITY[cityRaw.toLowerCase()]||(cityRaw?titleCase(cityRaw):'Monterey County');
-  const beds=numv(g('beds')),mlsNo=g('mls'),mls=(mlsNo||addr+'-'+price).replace(/[^A-Za-z0-9_-]/g,'');
+  const beds=numv(g('beds'));if(!beds)return null; // no bedrooms = land or commercial
+  const mlsNo=g('mls'),mls=(mlsNo||addr+'-'+price).replace(/[^A-Za-z0-9_-]/g,'');
   let office=g('office');if(office&&office===office.toUpperCase())office=titleCase(office);
-  return {mls,mlsNo,office,title:addr||`${beds} bd home in ${area}`,area,price,beds,baths,sqft:Math.round(numv(g('sqft'))),lot:Math.round(lot),cond:guessCond(g('remarks'),g('year')),out:condo?'patio':'yard',style:condo?2:mls.length%2};
+  return {mls,mlsNo,office,title:addr||`${beds} bd home in ${area}`,area,price,beds,baths,sqft:Math.round(numv(g('sqft'))),lot:Math.round(lot),cond:guessCond(g('remarks'),g('year')),out:condo||(!lot&&c.lotSf+c.lotAc>-2)?'patio':'yard',style:condo?2:mls.length%2};
 }
 
 function readCSV(file) {
@@ -183,10 +185,9 @@ function render() {
       <div class="row" style="margin-top:10px"><label class="btn" for="csv">Upload MLS CSV</label><input type="file" id="csv" accept=".csv,.txt,text/csv,text/plain" hidden></div></div>
       ${P ? `<div class="lead"><h3 style="font-size:22px;margin-bottom:6px">Ready to import ${P.items.length} active homes</h3>
         <div class="specs">${esc(P.file)} · ${P.isNew} new · ${P.items.length - P.isNew} updated · ${P.leaving} no longer active will leave the quiz${P.skipped ? ` · ${P.skipped} rows skipped (not active, land, no price${P.optOut ? `, or ${P.optOut} opted out of internet display` : ''})` : ''}</div>
-        <div class="specs">Condition guesses: ${cnt('ready')} move-in ready · ${cnt('light')} some updates · ${cnt('fixer')} fixer</div>
         <div class="specs">Columns found: ${[['price', 'Price'], ['beds', 'Beds'], ['baths', 'Baths'], ['sqft', 'Sq ft'], ['lot', 'Lot'], ['city', 'City'], ['addr', 'Address'], ['remarks', 'Remarks'], ['year', 'Year built'], ['type', 'Type'], ['status', 'Status'], ['mls', 'MLS #'], ['office', 'Listing office'], ['idx', 'Internet display flag']].map(([k, l]) => `${l} ${has(k) ? '✓' : '✗'}`).join(' · ')}</div>
         ${bad ? `<p class="err">${bad}</p>` : ''}
-        ${P.items.length ? `<div class="scroll"><table class="prev"><tr><th>Address</th><th>Area</th><th>Price</th><th>Bd/Ba</th><th>Condition</th></tr>${P.items.slice(0, 6).map(h => `<tr><td>${esc(h.title)}</td><td>${esc(h.area)}</td><td>${money(h.price)}</td><td>${esc(h.beds)}/${esc(h.baths)}</td><td>${esc(CONDL[h.cond])}</td></tr>`).join('')}</table></div>` : ''}
+        ${P.items.length ? `<div class="scroll"><table class="prev"><tr><th>Address</th><th>Area</th><th>Price</th><th>Bd/Ba</th></tr>${P.items.slice(0, 6).map(h => `<tr><td>${esc(h.title)}</td><td>${esc(h.area)}</td><td>${money(h.price)}</td><td>${esc(h.beds)}/${esc(h.baths)}</td></tr>`).join('')}</table></div>` : ''}
         <div class="row"><button class="btn" id="impGo" ${bad ? 'disabled' : ''}>Replace listings</button><button class="sm" id="impCx">Cancel</button></div></div>` : ''}
       ${feed.items.length ? `<label class="field" style="margin-top:8px"><span>Search imported listings</span><input id="fq" value="${esc(feedQ)}" placeholder="Address, town or MLS #"></label><div id="fl"></div>` : ''}`;
   } else if (tab === 'settings') {
@@ -213,7 +214,7 @@ function render() {
 function renderFeedList() {
   const el = $('#fl'); if (!el) return; const q = feedQ.toLowerCase();
   const m = feed.items.filter(h => !q || (h.title + ' ' + h.area + ' ' + (h.mlsNo || '')).toLowerCase().includes(q));
-  el.innerHTML = m.slice(0, 50).map(h => { const off = feed.overrides[h.mls] === 'unavailable'; return `<div class="lrow"><span><strong>${esc(h.title)}</strong> ${off ? '<span class="tag warn">Not available</span>' : ''}<br><span class="specs">${esc(h.area)} · ${money(h.price)} · ${esc(h.beds)} bd / ${esc(h.baths)} ba · ${esc(CONDL[h.cond])}${h.mlsNo ? ' · MLS #' + esc(h.mlsNo) : ''}</span></span><button class="sm" data-ov="${esc(h.mls)}">${off ? 'Available again' : 'Not available'}</button></div>`; }).join('')
+  el.innerHTML = m.slice(0, 50).map(h => { const off = feed.overrides[h.mls] === 'unavailable'; return `<div class="lrow"><span><strong>${esc(h.title)}</strong> ${off ? '<span class="tag warn">Not available</span>' : ''}<br><span class="specs">${esc(h.area)} · ${money(h.price)} · ${esc(h.beds)} bd / ${esc(h.baths)} ba ${h.mlsNo ? ' · MLS #' + esc(h.mlsNo) : ''}</span></span><button class="sm" data-ov="${esc(h.mls)}">${off ? 'Available again' : 'Not available'}</button></div>`; }).join('')
     + (m.length > 50 ? `<p class="note">Showing 50 of ${m.length}. Search to find others.</p>` : '') + (m.length ? '' : '<p class="note">No matches.</p>');
   el.querySelectorAll('[data-ov]').forEach(b => b.onclick = async () => { try { const k = b.dataset.ov; feed.overrides = (await api('override', { mls: k, unavailable: feed.overrides[k] !== 'unavailable' })).overrides; renderFeedList(); } catch (e) { flash(e.message); } });
 }
