@@ -47,7 +47,7 @@ export default async (req) => {
 
     case 'import': {
       const items = (Array.isArray(body.items) ? body.items : []).slice(0, 5000).map(h => ({
-        mls: str(h.mls, 60).replace(/[^A-Za-z0-9_-]/g, ''), mlsNo: str(h.mlsNo, 30), title: str(h.title, 120), area: str(h.area, 60),
+        mls: str(h.mls, 60).replace(/[^A-Za-z0-9_-]/g, ''), mlsNo: str(h.mlsNo, 30), office: str(h.office, 80), title: str(h.title, 120), area: str(h.area, 60),
         price: num(h.price), beds: num(h.beds), baths: num(h.baths), sqft: num(h.sqft), lot: num(h.lot),
         cond: ['ready', 'light', 'fixer'].includes(h.cond) ? h.cond : 'light', out: ['yard', 'patio', 'none'].includes(h.out) ? h.out : 'yard', style: num(h.style) % 3,
       })).filter(h => h.mls && h.price > 0);

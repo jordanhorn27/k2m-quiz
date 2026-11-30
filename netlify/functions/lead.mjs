@@ -18,9 +18,10 @@ export default async (req, context) => {
   const all = await getActiveListings(s);
   const m = matches(all, answers);
   const result = { matches: m.list.map(toMatch), relaxed: m.relaxed };
+  const reply = emailed => json({ count: result.matches.length, relaxed: result.relaxed, emailed });
 
   // Bots fill the hidden field. Show them matches, store and send nothing.
-  if (b.hp) return json({ ...result, emailed: true });
+  if (b.hp) return reply(true);
   if (!first || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || b.okEmail !== true) return json({ error: 'Please check your name and email.' }, 400);
 
   // Rate limits: 30 per hour per network (an open house shares one), 300 per day overall.
@@ -65,7 +66,7 @@ export default async (req, context) => {
     await sendEmail({ to: st.email, subject: a.subject, html: a.html, text: a.text, replyTo: email });
   } catch {}
 
-  return json({ ...result, emailed: L.emailStatus === 'sent' });
+  return reply(L.emailStatus === 'sent');
 };
 
 export const config = { path: '/api/lead' };

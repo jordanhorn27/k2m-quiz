@@ -84,4 +84,4 @@ export function matches(all, A) {
 }
 
 /** Compact match record for storage, the browser and the email. */
-export const toMatch = r => ({ mls: r.h.mlsNo || '', title: r.h.title, area: r.h.area, price: r.h.price, beds: r.h.beds, baths: r.h.baths, sqft: r.h.sqft, lot: r.h.lot, cond: r.h.cond, style: r.h.style ?? 0, why: r.why.slice(0, 4), score: r.s, sample: !!r.h.sample });
+export const toMatch = r => ({ mls: r.h.mlsNo || '', office: r.h.office || '', title: r.h.title, area: r.h.area, price: r.h.price, beds: r.h.beds, baths: r.h.baths, sqft: r.h.sqft, lot: r.h.lot, cond: r.h.cond, style: r.h.style ?? 0, why: r.why.slice(0, 4), score: r.s, sample: !!r.h.sample });

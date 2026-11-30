@@ -14,7 +14,7 @@
 <meta name="theme-color" content="#181818">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;1,9..144,400;1,9..144,600&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=Inter:wght@400;500;600;700&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* Kiosk (open houses): dark, orange + purple. Web + embed: Keys To Monterey site palette. */
 :root{color-scheme:dark;--sea:#181818;--card:#232323;--ink:#F7F7F7;--body:#F7F7F7;--mute:#b8b8b8;--line:#3a3a3a;--coral:#FF5722;--coralInk:#181818;--purple:#673AB7;--hover:#FFEB3B;--tint:#2c2c2c;--sel:color-mix(in srgb,#FF5722 12%,#232323);--font:Figtree,system-ui,sans-serif}
@@ -69,13 +69,6 @@ button{cursor:pointer}
 .match:first-of-type{border-top:0}
 .score{display:inline-block;background:var(--purple);color:#fff;font-weight:700;border-radius:999px;padding:2px 12px;font-size:14px;margin-bottom:6px}
 :root[data-skin=site] .score{background:var(--sel);color:var(--coral)}
-/* Embed on keys2monterey.com: match the site exactly (regular-weight serif, one clean card, site buttons). */
-:root[data-mode=embed] h1,:root[data-mode=embed] h2,:root[data-mode=embed] h3{font-weight:400;letter-spacing:-.01em}
-:root[data-mode=embed] .card{border-radius:20px;border-color:#E4E2DA;box-shadow:none}
-:root[data-mode=embed] .btn{font-weight:600;font-size:16px;min-height:52px}
-:root[data-mode=embed] .opt{font-weight:500}
-:root[data-mode=embed] .bar{background:rgba(30,74,66,.14)}
-:root[data-mode=embed] .bar[hidden]{display:none}
 .match h3{font-size:24px;margin-bottom:4px}
 .price{font-weight:700;font-size:20px;white-space:nowrap;color:var(--ink)}
 .specs{color:var(--mute);font-size:15px;margin:2px 0 8px}
@@ -84,6 +77,8 @@ button{cursor:pointer}
 .status{color:var(--mute);font-size:14px;margin-top:14px;text-align:center;min-height:20px}
 .spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--coral);animation:sp 1s linear infinite;margin:10px 0 18px}
 @keyframes sp{to{transform:rotate(1turn)}}
+.done{text-align:left}.tick{width:64px;height:64px;margin-bottom:14px}.tick circle{fill:var(--sel);stroke:var(--coral);stroke-width:3}.tick path{fill:none;stroke:var(--coral);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}
+.told{background:var(--tint);border-radius:16px;padding:16px 18px;margin:4px 0 6px}.chips{display:flex;flex-wrap:wrap;gap:8px}.chips span{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 12px;font-size:15px;font-weight:600}
 @media(max-width:600px){.hero,.match{grid-template-columns:1fr}.btn{flex:1}.pic.cover{aspect-ratio:4/3}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -96,7 +91,7 @@ button{cursor:pointer}
   <div class="status" id="status" role="status"></div>
 </div>
 <script type="module">
-import { AREAS, PRICES, Q, SAMPLE, CONDL, lotLabel, matches, toMatch } from '/shared.js';
+import { AREAS, PRICES, Q, CONDL } from '/shared.js';
 {
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -122,22 +117,13 @@ function header() {
 }
 header();
 
-let LISTINGS = SAMPLE, A = { areas: [] }, i = -1, idle = null, adv = null, busy = false;
+let A = { areas: [] }, i = -1, idle = null, adv = null, busy = false;
 fetch('/api/listings').then(r => r.ok ? r.json() : null).then(d => {
-  if (d?.items?.length) LISTINGS = d.items;
   if (d?.agent) { AGENT = { ...AGENT, ...d.agent }; header(); }
 }).catch(() => {});
 
-function house(style, seed) {
-  const hues = [['#f2d6b3', '#7a4a3a'], ['#cfe0e3', '#2f4d57'], ['#e9e1d3', '#3c3c3c'], ['#d8e6cf', '#5a4632']];
-  const [wall, roof] = hues[(seed + style) % hues.length];
-  const roofs = [`<path d="M70 120 L160 55 L250 120Z" fill="${roof}"/>`, `<path d="M40 125 L160 85 L280 125Z" fill="${roof}"/>`, `<rect x="60" y="88" width="200" height="14" fill="${roof}"/>`];
-  const body = style === 1 ? `<rect x="55" y="122" width="210" height="78" fill="${wall}"/>` : `<rect x="80" y="${style === 2 ? 100 : 118}" width="160" height="${style === 2 ? 100 : 82}" fill="${wall}"/>`;
-  return `<svg viewBox="0 0 320 240" role="img" aria-label="Illustration of a home"><rect width="320" height="240" fill="#bfe1e6"/><circle cx="262" cy="52" r="22" fill="#ffd9a8"/><path d="M0 170 Q80 150 160 168 T320 160 V240 H0Z" fill="#7fb59a"/><rect y="198" width="320" height="42" fill="#9cc7a1"/>${body}${roofs[style] || roofs[0]}<rect x="146" y="160" width="28" height="40" rx="2" fill="${roof}"/><rect x="${style === 1 ? 80 : 100}" y="140" width="30" height="24" fill="#fff" opacity=".85"/><rect x="${style === 1 ? 212 : 190}" y="140" width="30" height="24" fill="#fff" opacity=".85"/><circle cx="34" cy="176" r="22" fill="#4f8a6a"/><rect x="31" y="186" width="6" height="16" fill="#5a4632"/></svg>`;
-}
-
 const TOTAL = Q.length + 3;
-function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; if (MODE === 'embed') $('.bar').hidden = i < 0; }
+function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; }
 function poke() { clearTimeout(idle); if (KIOSK && i >= Q.length) idle = setTimeout(reset, 120000); }
 function reset() { clearTimeout(adv); A = { areas: [] }; i = -1; render(); }
 function flash(t) { $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 7000); }
@@ -212,26 +198,32 @@ function renderContact(app) {
 async function submit() {
   i = Q.length + 3; busy = true; render();
   const answers = { areas: A.areas, beds: A.beds, baths: A.baths, cond: A.cond, out: A.out, lot: A.lot, when: A.when, agent: A.agent, price: A.price };
-  const local = () => { const m = matches(LISTINGS, { ...answers, areas: A.areas.length ? A.areas : ['any'] }); return { matches: m.list.map(toMatch), relaxed: m.relaxed }; };
   try {
     const r = await fetch('/api/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answers, first: A.first, last: A.last, email: A.email, phone: A.phone, okEmail: A.okEmail, okText: A.okText, source: SOURCE, hp: A.hp }) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || 'failed');
     A.result = d; A.emailed = d.emailed !== false;
   } catch (e) {
-    A.result = local(); A.emailed = false;
+    A.result = { count: 0, relaxed: false }; A.emailed = false;
     flash('We couldn’t send your email just now. Jordan will follow up with you directly.');
   }
   busy = false; render();
 }
 
 function renderResults(app) {
-  const m = A.result || { matches: [], relaxed: true };
-  const sample = m.matches.some(x => x.sample);
-  app.innerHTML = `<section class="card"><div class="step">${m.relaxed ? 'Closest matches right now' : 'Your matches'}</div><h2>${esc(A.first)}, here ${m.matches.length === 1 ? 'is your top home' : 'are your top homes'}.</h2><p class="sub">${m.relaxed ? 'Nothing hit every box, so these come closest. Jordan can watch for new listings that do.' : A.emailed ? 'Jordan just sent the full breakdown to ' + esc(A.email) + '.' : 'Jordan will send you the full breakdown.'}</p>
-  ${m.matches.map((r, k) => `<div class="match"><div class="pic">${house(r.style || 0, k + 2)}</div><div><span class="score">${r.score}% match</span><h3>${esc(r.title)}</h3><div class="price">${money(r.price)}</div><div class="specs">${esc(r.area)} · ${esc(r.beds)} bd · ${esc(r.baths)} ba${r.sqft ? ' · ' + Number(r.sqft).toLocaleString('en-US') + ' sq ft' : ''} · ${esc(lotLabel(r.lot))}</div><ul class="why">${(r.why || []).map(w => `<li>${esc(w)}</li>`).join('')}</ul></div></div>`).join('')}
-  ${sample ? '<p class="note">Includes sample listings for demo only. Not real properties.</p>' : ''}
-  <div class="nav"><span>${KIOSK ? '' : '<p class="note" style="margin:0">Check your inbox: the full breakdown is on its way.</p>'}</span><button class="btn go" id="done">${KIOSK ? 'Done · thank you!' : 'Start over'}</button></div></section>`;
+  const m = A.result || { count: 0, relaxed: false }, n = m.count || 0;
+  const label = (k, v) => { const o = Q.find(q => q.k === k)?.o.find(x => String(x[0]) === String(v)); return o ? o[1] : ''; };
+  const areas = A.areas.includes('any') ? ['Open to anywhere'] : A.areas;
+  const chips = [...areas, label('price', A.price), A.beds ? `${A.beds}+ bd` : '', A.baths ? `${A.baths}+ ba` : '', label('cond', A.cond), A.out !== 'any' ? label('out', A.out) : ''].filter(Boolean);
+  const who = esc((AGENT.name || 'We').split(' ')[0]);
+  const msg = A.emailed
+    ? `Your ${n === 1 ? 'top match is' : n ? `${n} best-fit homes are` : 'matches are'} on the way to <strong>${esc(A.email)}</strong>.`
+    : `${who} will email your matches to <strong>${esc(A.email)}</strong> shortly.`;
+  app.innerHTML = `<section class="card done"><svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M19 33l9 9 17-19"/></svg>
+  <h2>You're all set, ${esc(A.first)}!</h2><p class="sub">${msg}${m.relaxed && A.emailed ? ` Nothing on the market hits every box right now, so we sent the closest ones, and ${who} will keep watching for new listings.` : ''}</p>
+  <div class="told"><div class="step">What you're looking for</div><div class="chips">${chips.map(c => `<span>${esc(c)}</span>`).join('')}</div></div>
+  <p class="note">Give it a minute or two. Don't see it? Check Spam or Promotions.</p>
+  <div class="nav"><span></span><button class="btn go" id="done">${KIOSK ? 'Done · thank you!' : 'Start over'}</button></div></section>`;
   $('#done').onclick = reset;
 }
 

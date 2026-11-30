@@ -69,7 +69,7 @@ function matchCard(m, i, d) {
     <td align="right"><span style="display:inline-block;padding:4px 12px;border-radius:999px;background:${C.purple};font-family:${SANS};font-size:13px;font-weight:700;line-height:18px;color:#FFFFFF;white-space:nowrap">${esc(m.score)}% match</span></td>
   </tr></table>
   <h2 style="margin:12px 0 2px;font-family:${SERIF};font-size:24px;line-height:29px;font-weight:700;color:${C.ink}">${esc(m.title)}</h2>
-  <p style="margin:0;font-family:${SANS};font-size:15px;line-height:22px;color:${C.mute}">${esc(m.area)}${m.mls ? ` &middot; MLS #${esc(m.mls)}` : ''}</p>
+  <p style="margin:0;font-family:${SANS};font-size:15px;line-height:22px;color:${C.mute}">${esc(m.area)}${m.mls ? ` &middot; MLS #${esc(m.mls)}` : ''}</p>${m.office ? `\n  <p style="margin:2px 0 0;font-family:${SANS};font-size:13px;line-height:19px;color:${C.mute}">Listed by ${esc(m.office)}</p>` : ''}
   <p class="price" style="margin:12px 0 10px;font-family:${SERIF};font-size:30px;line-height:34px;font-weight:700;color:${C.ink}">${money(m.price)}</p>
   <p style="margin:0 0 14px;font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink}">${specs.map(esc).join(' &nbsp;&middot;&nbsp; ')}${m.cond ? ` &nbsp;&middot;&nbsp; ${esc(COND[m.cond] || '')}` : ''}</p>
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${C.soft};border-radius:12px"><tr><td style="padding:14px 16px">
@@ -212,6 +212,7 @@ ${d.matches.map((m, i) => matchCard(m, i, d)).join('\n')}
     ...d.matches.flatMap((m, i) => [
       `${i + 1}. ${m.title} (${m.area})${m.mls ? ` - MLS #${m.mls}` : ''}`,
       `   ${money(m.price)} - ${m.beds} bd / ${m.baths} ba${m.sqft ? ` - ${Math.round(m.sqft).toLocaleString('en-US')} sq ft` : ''}${m.lot ? ` - ${lotLabel(m.lot)}` : ''}`,
+      ...(m.office ? [`   Listed by ${m.office}`] : []),
       `   Why it fits: ${(m.why || []).join(', ')}`, '']),
     hasAgent ? "Since you're already working with an agent, feel free to pass these along so they can set up showings."
       : `Want to see any of these in person? Just reply to this email or text me at ${a.phone} and I'll set up private tours around your schedule.`, '',
