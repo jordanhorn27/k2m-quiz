@@ -5,7 +5,7 @@ import { SAMPLE } from '../../../public/shared.js';
 export const DEFAULT_SETTINGS = {
   name: 'Jordan Horn', email: 'Jordan@Keys2Monterey.com', phone: '831.676.6101', dre: '02339485',
   team: 'Langham Properties', brokerage: 'Monterey Coast Realty',
-  address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '', kioskDelay: '30',
+  address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '', kioskDelay: '30', priceCap: '',
 };
 
 export const env = k => (globalThis.Netlify?.env?.get?.(k)) ?? process.env[k] ?? '';
@@ -24,8 +24,10 @@ export async function getSettings(s = store()) {
 export async function getActiveListings(s = store()) {
   const feed = await s.get('feed', { type: 'json' });
   const ov = (await s.get('overrides', { type: 'json' })) || {};
-  const items = (feed?.items || []).filter(h => ov[h.mls] !== 'unavailable');
-  return items.length ? items : SAMPLE;
+  const cap = Number(String((await s.get('settings', { type: 'json' }))?.priceCap || '').replace(/[^0-9.]/g, '')) || 0;
+  const ok = h => ov[h.mls] !== 'unavailable' && (!cap || h.price <= cap);
+  const items = (feed?.items || []).filter(ok);
+  return items.length ? items : SAMPLE.filter(h => !cap || h.price <= cap);
 }
 
 export const siteUrl = () => (env('SITE_URL') || env('URL') || 'https://quiz.keys2monterey.com').replace(/\/$/, '');

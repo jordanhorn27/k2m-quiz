@@ -7,7 +7,9 @@ export const PRICES = [
   ['$700K – $1M', 700000, 1000000],
   ['$1M – $1.5M', 1000000, 1500000],
   ['$1.5M – $2.5M', 1500000, 2500000],
-  ['$2.5M +', 2500000, 1e9],
+  ['$2.5M – $4M', 2500000, 4000000],
+  ['$4M – $7M', 4000000, 7000000],
+  ['$7M +', 7000000, 1e9],
 ];
 
 export const Q = [
@@ -53,7 +55,7 @@ export function cleanAnswers(a = {}) {
     beds: Number(pick('beds', a.beds) ?? 1), baths: Number(pick('baths', a.baths) ?? 1),
     cond: 'any', out: pick('out', a.out) ?? 'any', lot: pick('lot', a.lot) ?? 'any',
     when: pick('when', a.when) ?? 'looking', agent: pick('agent', a.agent) ?? 'no',
-    price: Number(pick('price', a.price) ?? 4),
+    price: Number(pick('price', a.price) ?? 3),
   };
   return out;
 }
@@ -61,7 +63,10 @@ export function cleanAnswers(a = {}) {
 export function score(h, A) {
   const p = PRICES[A.price], why = []; let s = 0;
   // Weights: budget 20, beds 30, baths 20, outdoor space 15, lot 15 = 100. (Condition isn't in the MLS export, so it's not scored.)
-  if (h.price <= p[2]) { s += 20; why.push('Within your budget'); } else if (h.price <= p[2] * 1.05) s += 8;
+  if (p[2] >= 1e9) {
+    // Open-ended top range: favor homes nearer the bottom of it ($7M+ buyers see $7–14M before $40M estates).
+    if (h.price <= p[1] * 2) { s += 20; why.push('Within your budget'); } else if (h.price <= p[1] * 3) s += 12; else s += 4;
+  } else if (h.price <= p[2]) { s += 20; why.push('Within your budget'); } else if (h.price <= p[2] * 1.05) s += 8;
   if (h.beds >= A.beds) { s += 30; why.push(`${h.beds} bedrooms`); } else if (h.beds === A.beds - 1) s += 12;
   if (h.baths >= A.baths) { s += 20; why.push(`${h.baths} baths`); } else if (h.baths >= A.baths - 1) s += 8;
   const o = { yard: { yard: 15, patio: 4, none: 0 }, patio: { yard: 15, patio: 15, none: 5 }, any: { yard: 15, patio: 15, none: 15 } }[A.out][h.out] ?? 0;
@@ -78,7 +83,9 @@ export function matches(all, A) {
   let pool = all.filter(h => inArea(h) && h.price <= p[2] * 1.05 && h.price >= p[1] * 0.85), relaxed = false;
   if (!pool.length) { pool = all.filter(h => h.price <= p[2] * 1.05); relaxed = true; }
   if (!pool.length) { pool = all; relaxed = true; }
-  return { list: pool.map(h => score(h, A)).sort((a, b) => b.s - a.s).slice(0, 3), relaxed };
+  // Ties go to the home priced closest to the middle of their range (or just above the floor for the top range).
+  const target = p[2] >= 1e9 ? p[1] * 1.4 : (p[1] + p[2]) / 2;
+  return { list: pool.map(h => score(h, A)).sort((a, b) => b.s - a.s || Math.abs(a.h.price - target) - Math.abs(b.h.price - target)).slice(0, 3), relaxed };
 }
 
 /** Compact match record for storage, the browser and the email. */

@@ -197,7 +197,10 @@ function render() {
       ${f('openHouse', 'Open house address (optional)', 'e.g. 25 Ocean View Blvd, Pacific Grove')}
       <p class="note" style="margin-top:-6px">Shows in open house emails: “Great meeting you at the open house at …”. Clear it when you don’t have one.</p>
       ${f('kioskDelay', 'Open house email delay (minutes)', '30')}
-      <p class="note" style="margin-top:-6px">Open house guests get their matches this long after finishing, so it doesn’t arrive while you’re standing there. Website and YouTube leads always get theirs right away. 0 = send immediately.</p>
+      <p class="note" style="margin-top:-6px">Open house guests get their matches this long after finishing. Website and YouTube leads always get theirs right away. 0 = send immediately.</p>
+      <h3 style="font-size:20px;margin:18px 0 8px">Listings</h3>
+      ${f('priceCap', 'Leave out listings above this price (optional)', 'e.g. 15000000')}
+      <p class="note" style="margin-top:-6px">Leave blank to include every price. Example: 15000000 skips anything over $15M.</p>
       <h3 style="font-size:20px;margin:18px 0 8px">Your details in emails</h3>
       <div class="grid2">${f('name', 'Name')}${f('email', 'Email (replies and lead alerts go here)')}${f('phone', 'Mobile')}${f('dre', 'DRE #')}${f('team', 'Team')}${f('brokerage', 'Brokerage')}</div>
       ${f('address', 'Mailing address in the email footer (required by law)')}
