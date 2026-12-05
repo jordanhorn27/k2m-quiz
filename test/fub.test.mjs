@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFubEvent, sendToFub } from '../netlify/functions/lib/fub.mjs';
-import { renderLeadAlert } from '../netlify/functions/lib/email.mjs';
+import { buildFubEvent, sendToFub, fubNeedsFallbackAlert, fubAlertError } from '../netlify/functions/lib/fub.mjs';
+import { renderLeadAlert, renderFubFailureAlert } from '../netlify/functions/lib/email.mjs';
 import { PRICES, Q } from '../public/shared.js';
 
 const KEY = 'test-fub-key';
@@ -288,7 +288,7 @@ describe('Follow Up Boss', { concurrency: false }, () => {
     test(`${status} fails with no retry`, async () => {
       mockFetch(() => ({ status, body: `nope ${KEY}` }));
       const result = await sendToFub(buildFubEvent(lead()));
-      assert.deepEqual(result, { ok: false, status: `failed ${status}` });
+      assert.deepEqual(result, { ok: false, status: `failed ${status}`, detail: 'nope [redacted]' });
       assert.equal(calls.length, 1);
       const joined = logs.join('\n');
       assert.equal(joined.includes(KEY), false);
@@ -314,7 +314,7 @@ describe('Follow Up Boss', { concurrency: false }, () => {
   test('a second 5xx is the final failure', async () => {
     mockFetch(() => ({ status: 500, body: 'down' }));
     const result = await sendToFub(buildFubEvent(lead()));
-    assert.deepEqual(result, { ok: false, status: 'failed 500' });
+    assert.deepEqual(result, { ok: false, status: 'failed 500', detail: 'down' });
     assert.equal(calls.length, 2);
   });
 
@@ -401,6 +401,36 @@ describe('Follow Up Boss', { concurrency: false }, () => {
     const result = await sendToFub(buildFubEvent(lead()));
     assert.equal(result.status, 'failed 429');
     assert.equal(calls.length, 1);
+  });
+
+  test('owner alert is skipped only when Follow Up Boss accepts the lead', () => {
+    const L = lead();
+    assert.equal(fubNeedsFallbackAlert({ ok: true, status: '200' }), false);
+    assert.equal(fubNeedsFallbackAlert({ ok: true, status: '201' }), false);
+    assert.equal(fubAlertError({ ok: true, status: '201' }), '201');
+
+    const failures = [
+      { ok: false, status: 'skipped (FUB_API_KEY not set)' },
+      { ok: false, status: 'failed (timeout)' },
+      { ok: false, status: 'failed (network error)' },
+      { ok: false, status: 'failed 204 (source archived)' },
+      { ok: false, status: 'failed 401', detail: 'unauthorized' },
+      { ok: false, status: 'failed (unexpected error: boom)' },
+    ];
+    for (const result of failures) {
+      assert.equal(fubNeedsFallbackAlert(result), true, result.status);
+      const error = fubAlertError(result);
+      if (result.detail) assert.equal(error, `${result.status} - ${result.detail}`);
+      else assert.equal(error, result.status);
+      const alert = renderFubFailureAlert(L, 'sent', 'https://quiz.example/admin', error);
+      assert.equal(alert.subject, `Follow Up Boss failed - new lead: ${L.name} · ${L.priceLabel}`);
+      assert.match(alert.text, new RegExp(`Follow Up Boss: ${error.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+      assert.match(alert.html, /Follow Up Boss:/);
+    }
+    assert.equal(fubNeedsFallbackAlert(null), true);
+    assert.equal(fubNeedsFallbackAlert(undefined), true);
+    const missing = renderFubFailureAlert(L, 'sent', 'https://quiz.example/admin');
+    assert.match(missing.text, /Follow Up Boss: failed \(no status\)/);
   });
 
   test('a 429 retry that then returns 400 stops', async () => {

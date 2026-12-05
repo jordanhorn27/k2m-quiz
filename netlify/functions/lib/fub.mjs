@@ -172,7 +172,8 @@ function redact(text, secrets) {
  * 200 and 201 are success. 204 (archived source) is a failure.
  * One retry on 5xx, a network error or timeout, or 429 with Retry-After <= 2s.
  * 400, 401 and 403 are not retried.
- * Returns { ok, status } where status is the text after "Follow Up Boss: ".
+ * Returns { ok, status, detail? } where status is the text after "Follow Up Boss: ".
+ * detail is the redacted response body when a failed response had one.
  */
 export async function sendToFub(event) {
   const key = String(env('FUB_API_KEY') || '').trim();
@@ -233,7 +234,27 @@ export async function sendToFub(event) {
   console.log(`Follow Up Boss: ${last.status}`);
   if (!last.ok && detail) {
     const safe = redact(detail, [key, systemKey]);
-    if (safe) console.log(`Follow Up Boss detail: ${safe}`);
+    if (safe) {
+      console.log(`Follow Up Boss detail: ${safe}`);
+      last = { ...last, detail: safe };
+    }
   }
   return last;
+}
+
+/**
+ * The owner email is only a fallback. HTTP 200 and 201 (ok: true) mean
+ * Follow Up Boss accepted the lead. A failure status, a timeout, a thrown
+ * error, a missing result, and a missing FUB_API_KEY all need the email.
+ * 204 is not acceptance: Follow Up Boss uses it when the source is archived.
+ */
+export function fubNeedsFallbackAlert(result) {
+  return result?.ok !== true;
+}
+
+/** Status plus the redacted response body, for the fallback email. */
+export function fubAlertError(result) {
+  const status = String(result?.status || 'failed (no status)');
+  const detail = String(result?.detail || '').trim();
+  return detail ? `${status} - ${detail}` : status;
 }

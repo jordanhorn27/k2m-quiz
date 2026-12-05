@@ -227,7 +227,7 @@ ${d.matches.map((m, i) => matchCard(m, i, d)).join('\n')}
 }
 
 
-/** Short heads-up to Jordan for every new lead. */
+/** Short heads-up to Jordan. The lead handler sends this only when Follow Up Boss did not accept the lead. */
 export function renderLeadAlert(L, statusText, dashUrl, fubStatus) {
   const m = (L.matches || []).map((x, i) => `${i + 1}. ${x.title} (${x.area}) ${money(x.price)} - ${x.score}% match`).join('\n');
   const when = { now: 'within 3 months', soon: '3-6 months', later: '6-12 months', looking: 'just looking' }[L.answers.when] || '';
@@ -244,4 +244,11 @@ export function renderLeadAlert(L, statusText, dashUrl, fubStatus) {
   ].join('\n');
   const html = `<div style="font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink};white-space:pre-wrap">${esc(text)}</div>`;
   return { subject: `New lead: ${L.name}${L.answers.agent === 'yes' ? ' (has an agent)' : ''} · ${L.priceLabel}`, html, text };
+}
+
+/** Same heads-up, with a subject that says Follow Up Boss did not take the lead. The body keeps the FUB status or error. */
+export function renderFubFailureAlert(L, statusText, dashUrl, fubStatus) {
+  const status = fubStatus || 'failed (no status)';
+  const alert = renderLeadAlert(L, statusText, dashUrl, status);
+  return { ...alert, subject: `Follow Up Boss failed - new lead: ${L.name} · ${L.priceLabel}` };
 }
