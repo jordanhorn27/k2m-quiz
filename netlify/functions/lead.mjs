@@ -2,6 +2,7 @@
 import { store, getActiveListings, getSettings, json, sendEmail, emailKey, unsubUrl, siteUrl, kioskDelayMinutes } from './lib/util.mjs';
 import { cleanAnswers, matches, toMatch, PRICES } from '../../public/shared.js';
 import { renderMatchEmail, renderLeadAlert } from './lib/email.mjs';
+import { buildFubEvent, sendToFub } from './lib/fub.mjs';
 
 const clip = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
 
@@ -63,10 +64,20 @@ export default async (req, context) => {
   }
   await s.setJSON(`leads/${id}`, L);
 
+  // Follow Up Boss is additive. A failure here must not change the saved lead or the guest response.
+  let fubStatus = 'failed (unexpected error)';
+  try {
+    const fub = await sendToFub(buildFubEvent(L));
+    fubStatus = fub.status;
+  } catch (err) {
+    console.log(`Follow Up Boss: failed (unexpected error)`);
+    console.log(`Follow Up Boss detail: ${String(err?.message || err).slice(0, 300)}`);
+  }
+
   // Heads-up to Jordan (best effort).
   try {
     const when = L.scheduledFor ? new Date(L.scheduledFor).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: 'America/Los_Angeles' }) : '';
-    const a = renderLeadAlert(L, L.emailStatus === 'sent' ? 'sent' : L.emailStatus === 'scheduled' ? `scheduled for ${when} (cancel or send now from the dashboard)` : `${L.emailStatus}${L.emailError ? ' - ' + L.emailError : ''}`, `${siteUrl()}/admin`);
+    const a = renderLeadAlert(L, L.emailStatus === 'sent' ? 'sent' : L.emailStatus === 'scheduled' ? `scheduled for ${when} (cancel or send now from the dashboard)` : `${L.emailStatus}${L.emailError ? ' - ' + L.emailError : ''}`, `${siteUrl()}/admin`, fubStatus);
     await sendEmail({ to: st.email, subject: a.subject, html: a.html, text: a.text, replyTo: email });
   } catch {}
 

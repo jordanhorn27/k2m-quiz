@@ -228,7 +228,7 @@ ${d.matches.map((m, i) => matchCard(m, i, d)).join('\n')}
 
 
 /** Short heads-up to Jordan for every new lead. */
-export function renderLeadAlert(L, statusText, dashUrl) {
+export function renderLeadAlert(L, statusText, dashUrl, fubStatus) {
   const m = (L.matches || []).map((x, i) => `${i + 1}. ${x.title} (${x.area}) ${money(x.price)} - ${x.score}% match`).join('\n');
   const when = { now: 'within 3 months', soon: '3-6 months', later: '6-12 months', looking: 'just looking' }[L.answers.when] || '';
   const text = [
@@ -238,7 +238,9 @@ export function renderLeadAlert(L, statusText, dashUrl) {
     `Moving: ${when}`, `Has an agent: ${L.answers.agent === 'yes' ? 'YES' : 'no'}`, '',
     summarySentence({ ...L.answers, price: L.priceLabel }), '',
     'Matches sent:', m, '',
-    `Match email: ${statusText}`, '', `Dashboard: ${dashUrl}`,
+    `Match email: ${statusText}`,
+    ...(fubStatus ? [`Follow Up Boss: ${fubStatus}`] : []),
+    '', `Dashboard: ${dashUrl}`,
   ].join('\n');
   const html = `<div style="font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink};white-space:pre-wrap">${esc(text)}</div>`;
   return { subject: `New lead: ${L.name}${L.answers.agent === 'yes' ? ' (has an agent)' : ''} · ${L.priceLabel}`, html, text };
