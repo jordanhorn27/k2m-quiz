@@ -3,7 +3,7 @@ import { createHmac, createHash, timingSafeEqual } from 'node:crypto';
 import { SAMPLE } from '../../../public/shared.js';
 
 export const DEFAULT_SETTINGS = {
-  name: 'Jordan Horn', email: 'Jordan@Keys2Monterey.com', phone: '831.676.6101', dre: '02339485',
+  name: 'Jordan Horn', email: 'Jordan@Keys2Monterey.com', phone: '831.250.9759', dre: '02339485',
   team: 'Langham Properties Group', brokerage: 'Monterey Coast Realty',
   address: 'PO Drawer C, Carmel-by-the-Sea, CA 93921', openHouse: '', kioskDelay: '30', priceCap: '',
 };
