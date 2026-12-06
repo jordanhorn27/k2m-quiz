@@ -155,10 +155,17 @@ async function start() {
   try { [{ leads }, feed, { settings }] = await Promise.all([api('leads'), api('listings'), api('settings')]); render(); } catch (e) { if (e.message !== 'auth') flash(e.message); }
 }
 
+function isCheckin(L) { return L.kind === 'check-in' || L.source === 'Open House Check-in'; }
+
 function leadsCSV() {
   const cols = ['Date', 'Source', 'First', 'Last', 'Email', 'Phone', 'OK to text', 'Has agent', 'Moving', 'Areas', 'Budget', 'Beds', 'Baths', 'Condition', 'Outdoor', 'Lot', 'Email status', 'Top match'];
   const q = v => /[",\n\t]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v ?? '');
-  return [cols.join('\t'), ...leads.map(L => [new Date(L.at).toLocaleString(), L.source, L.first, L.last, L.email, L.phone, L.okText ? 'yes' : 'no', L.answers.agent, WHEN[L.answers.when] || '', L.answers.areas.join(', '), L.priceLabel, L.answers.beds + '+', L.answers.baths + '+', L.answers.cond, L.answers.out, L.answers.lot, L.emailStatus, L.matches[0]?.title || ''].map(q).join('\t'))].join('\n');
+  return [cols.join('\t'), ...leads.map(L => {
+    const A = L.answers || {};
+    const areas = Array.isArray(A.areas) ? A.areas.join(', ') : '';
+    const plus = v => v === undefined || v === null || v === '' ? '' : v + '+';
+    return [new Date(L.at).toLocaleString(), L.source, L.first, L.last, L.email, L.phone, L.okText ? 'yes' : 'no', A.agent || '', WHEN[A.when] || '', isCheckin(L) ? (L.openHouse || '') : areas, L.priceLabel || '', plus(A.beds), plus(A.baths), A.cond || '', A.out || '', A.lot || '', L.emailStatus, (L.matches || [])[0]?.title || ''].map(q).join('\t');
+  })].join('\n');
 }
 
 function render() {
@@ -168,6 +175,12 @@ function render() {
     const st = { sent: ['Email sent', 'ok'], failed: ['Email failed', 'bad'], unsubscribed: ['Unsubscribed', ''], pending: ['Sending…', ''], canceled: ['Email canceled', ''] };
     body = `<div class="row" style="margin-bottom:14px"><button class="sm" id="copyAll" ${leads.length ? '' : 'disabled'}>Copy all as spreadsheet</button><button class="sm" id="refresh">Refresh</button></div>` +
       (leads.length ? leads.map(L => {
+        if (isCheckin(L)) {
+          return `<div class="lead"><header><strong>${esc(L.name)}</strong><span><span class="tag">${esc(L.source)}</span>${L.openHouse ? `<span class="tag">${esc(L.openHouse)}</span>` : ''}</span></header>
+          <div class="specs"><a href="mailto:${esc(L.email)}">${esc(L.email)}</a>${L.phone ? ` · <a href="tel:${esc(L.phone.replace(/[^\d+]/g, ''))}">${esc(L.phone)}</a>${L.okText ? ' · <a href="sms:' + esc(L.phone.replace(/[^\d+]/g, '')) + '">OK to text</a>' : ''}` : ''} · ${esc(new Date(L.at).toLocaleString())}</div>
+          <div class="specs">Checked in only. No quiz answers.</div>
+          <div class="row" style="margin-top:10px"><button class="sm" data-del="${esc(L.id)}">Delete</button></div></div>`;
+        }
         const s = L.emailStatus === 'scheduled' ? [new Date(L.scheduledFor) > new Date() ? 'Sends at ' + new Date(L.scheduledFor).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : 'Email sent', 'ok'] : st[L.emailStatus] || [L.emailStatus, ''];
         return `<div class="lead"><header><strong>${esc(L.name)}</strong><span><span class="tag">${esc(L.source)}</span>${L.answers.agent === 'yes' ? '<span class="tag warn">Has an agent</span>' : ''}<span class="tag ${s[1]}">${esc(s[0])}</span></span></header>
         <div class="specs"><a href="mailto:${esc(L.email)}">${esc(L.email)}</a>${L.phone ? ` · <a href="tel:${esc(L.phone.replace(/[^\d+]/g, ''))}">${esc(L.phone)}</a>${L.okText ? ' · <a href="sms:' + esc(L.phone.replace(/[^\d+]/g, '')) + '">OK to text</a>' : ''}` : ''} · ${esc(new Date(L.at).toLocaleString())}</div>

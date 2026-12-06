@@ -1,6 +1,7 @@
 // /api/admin?action=…: password-protected agent dashboard API.
 import { store, json, checkAdmin, getSettings, DEFAULT_SETTINGS, getActiveListings, sendEmail, cancelEmail, unsubUrl, emailKey } from './lib/util.mjs';
 import { renderMatchEmail } from './lib/email.mjs';
+import { isCheckinLead } from './lib/checkin.mjs';
 
 const num = v => (Number.isFinite(+v) ? +v : 0);
 const str = (v, n = 200) => String(v ?? '').slice(0, n);
@@ -25,6 +26,7 @@ export default async (req) => {
     case 'resend': {
       const key = `leads/${str(body.id, 60)}`, L = await s.get(key, { type: 'json' });
       if (!L) return json({ error: 'Lead not found' }, 404);
+      if (isCheckinLead(L) || !L.answers) return json({ error: 'This check-in has no quiz email to send.' }, 400);
       if (await s.get(`unsub/${emailKey(L.email)}`)) return json({ error: 'This person unsubscribed.' }, 409);
       const st = await getSettings(s);
       const e = renderMatchEmail({

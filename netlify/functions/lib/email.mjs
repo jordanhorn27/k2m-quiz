@@ -19,6 +19,8 @@
  * }
  */
 
+import { isCheckinLead } from './checkin.mjs';
+
 const C = {
   ink: '#181818', paper: '#FFFFFF', page: '#ECECEC', soft: '#F6F6F6', line: '#E3E3E3',
   mute: '#6B6B6B', orange: '#FF5722', purple: '#673AB7', light: '#F7F7F7',
@@ -227,8 +229,24 @@ ${d.matches.map((m, i) => matchCard(m, i, d)).join('\n')}
 }
 
 
+function renderCheckinAlert(L, dashUrl, fubStatus) {
+  const where = String(L.openHouse || '').trim();
+  const text = [
+    `New Open House Check-in: ${L.name}`, '',
+    `Email: ${L.email}`,
+    `Phone: ${L.phone || '-'}${L.okText ? ' (OK to text)' : ''}`,
+    ...(where ? [`Open house: ${where}`] : []),
+    '',
+    ...(fubStatus ? [`Follow Up Boss: ${fubStatus}`] : []),
+    '', `Dashboard: ${dashUrl}`,
+  ].join('\n');
+  const html = `<div style="font-family:${SANS};font-size:15px;line-height:22px;color:${C.ink};white-space:pre-wrap">${esc(text)}</div>`;
+  return { subject: `Open House Check-in: ${L.name}${where ? ` · ${where}` : ''}`, html, text };
+}
+
 /** Short heads-up to Jordan. The lead handler sends this only when Follow Up Boss did not accept the lead. */
 export function renderLeadAlert(L, statusText, dashUrl, fubStatus) {
+  if (isCheckinLead(L)) return renderCheckinAlert(L, dashUrl, fubStatus);
   const m = (L.matches || []).map((x, i) => `${i + 1}. ${x.title} (${x.area}) ${money(x.price)} - ${x.score}% match`).join('\n');
   const when = { now: 'within 3 months', soon: '3-6 months', later: '6-12 months', looking: 'just looking' }[L.answers.when] || '';
   const text = [
@@ -250,5 +268,8 @@ export function renderLeadAlert(L, statusText, dashUrl, fubStatus) {
 export function renderFubFailureAlert(L, statusText, dashUrl, fubStatus) {
   const status = fubStatus || 'failed (no status)';
   const alert = renderLeadAlert(L, statusText, dashUrl, status);
-  return { ...alert, subject: `Follow Up Boss failed - new lead: ${L.name} · ${L.priceLabel}` };
+  const subject = isCheckinLead(L)
+    ? `Follow Up Boss failed - open house check-in: ${L.name}`
+    : `Follow Up Boss failed - new lead: ${L.name} · ${L.priceLabel}`;
+  return { ...alert, subject };
 }
