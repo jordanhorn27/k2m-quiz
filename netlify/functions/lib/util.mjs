@@ -15,9 +15,14 @@ export const json = (data, status = 200) => new Response(JSON.stringify(data), {
   status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
 });
 
+// The old number (831.676.6101) may still be saved in dashboard Settings > Mobile; use the current default instead.
+const RETIRED_PHONE = '8316766101';
+
 export async function getSettings(s = store()) {
   const v = await s.get('settings', { type: 'json' });
-  return { ...DEFAULT_SETTINGS, ...(v || {}) };
+  const out = { ...DEFAULT_SETTINGS, ...(v || {}) };
+  if (String(out.phone || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '') === RETIRED_PHONE) out.phone = DEFAULT_SETTINGS.phone;
+  return out;
 }
 
 /** Homes the quiz matches against: imported MLS listings minus "not available", or the demo set. */
