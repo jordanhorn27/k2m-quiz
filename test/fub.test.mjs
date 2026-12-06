@@ -439,4 +439,77 @@ describe('Follow Up Boss', { concurrency: false }, () => {
     assert.equal(result.status, 'failed 400');
     assert.equal(calls.length, 2);
   });
+
+  test('open house check-in is tagged apart from quiz leads', () => {
+    const event = buildFubEvent({
+      kind: 'check-in',
+      source: 'Open House Check-in',
+      id: '1700000000000-abc123',
+      at: '2026-12-06T18:00:00.000Z',
+      first: 'TEST',
+      last: 'Check-in (delete me)',
+      email: 'test+checkin@keys2monterey.com',
+      phone: '831-250-9759',
+      okText: false,
+      openHouse: '25 Ocean View Blvd, Pacific Grove',
+    });
+    assert.equal(event.source, 'Open House Check-in');
+    assert.equal(event.system, 'K2M Quiz');
+    assert.equal(event.type, 'Visited Open House');
+    assert.equal(event.person.firstName, 'TEST');
+    assert.equal(event.person.lastName, 'Check-in (delete me)');
+    assert.deepEqual(event.person.emails, [{ value: 'test+checkin@keys2monterey.com' }]);
+    assert.deepEqual(event.person.phones, [{ value: '831-250-9759' }]);
+    assert.deepEqual(event.person.tags, [
+      'Open House Check-in',
+      '25 Ocean View Blvd, Pacific Grove',
+      'Text consent: no',
+    ]);
+    assert.equal(event.message, [
+      'Open House Check-in',
+      'Open house: 25 Ocean View Blvd, Pacific Grove',
+      'Visitor checked in only. No quiz answers.',
+    ].join('\n'));
+    assert.equal(event.message.includes('Bedrooms'), false);
+    assert.equal(event.propertySearch, undefined);
+    assert.match(event.description, /Source: Open House Check-in/);
+    assert.match(event.description, /Open house: 25 Ocean View Blvd, Pacific Grove/);
+    assert.match(event.description, /Text consent: no/);
+  });
+
+  test('check-in without an open house omits a blank address', () => {
+    const event = buildFubEvent({
+      kind: 'check-in',
+      first: 'Ada',
+      email: 'ada@example.com',
+      phone: '8315550100',
+      okText: true,
+      openHouse: '   ',
+    });
+    assert.deepEqual(event.person.tags, ['Open House Check-in', 'Text consent: yes']);
+    assert.equal(event.message.includes('Open house:'), false);
+    assert.equal(event.description.includes('Open house:'), false);
+    assert.equal(event.person.lastName, undefined);
+  });
+
+  test('check-in owner alert names the check-in and the open house', () => {
+    const L = {
+      kind: 'check-in',
+      source: 'Open House Check-in',
+      name: 'TEST Check-in (delete me)',
+      email: 'test+checkin@keys2monterey.com',
+      phone: '831-250-9759',
+      okText: false,
+      openHouse: '25 Ocean View Blvd',
+    };
+    const alert = renderFubFailureAlert(L, 'not sent (open house check-in)', 'https://quiz.example/admin', 'skipped (FUB_API_KEY not set)');
+    assert.equal(alert.subject, 'Follow Up Boss failed - open house check-in: TEST Check-in (delete me)');
+    assert.match(alert.text, /New Open House Check-in: TEST Check-in \(delete me\)/);
+    assert.match(alert.text, /Phone: 831-250-9759/);
+    assert.match(alert.text, /Open house: 25 Ocean View Blvd/);
+    assert.match(alert.text, /Follow Up Boss: skipped \(FUB_API_KEY not set\)/);
+    assert.match(alert.text, /Dashboard: https:\/\/quiz\.example\/admin/);
+    assert.equal(alert.text.includes('Has an agent'), false);
+    assert.equal(alert.text.includes('Matches sent'), false);
+  });
 });

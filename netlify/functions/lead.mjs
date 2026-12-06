@@ -3,13 +3,69 @@ import { store, getActiveListings, getSettings, json, sendEmail, emailKey, unsub
 import { cleanAnswers, matches, toMatch, PRICES } from '../../public/shared.js';
 import { renderMatchEmail, renderFubFailureAlert } from './lib/email.mjs';
 import { buildFubEvent, sendToFub, fubNeedsFallbackAlert, fubAlertError } from './lib/fub.mjs';
+import { parseCheckin, CHECKIN_SOURCE } from './lib/checkin.mjs';
 
 const clip = (v, n) => String(v ?? '').replace(/[<>]/g, '').replace(/https?:\/\/\S+|www\.\S+/gi, '').replace(/\s+/g, ' ').trim().slice(0, n);
+
+async function rateLimit(s, context) {
+  const hour = new Date().toISOString().slice(0, 13), day = hour.slice(0, 10);
+  const ipKey = `rl/${day}/${hour}-${String(context?.ip || 'x').replace(/[^a-f0-9.:]/gi, '')}`;
+  const dayKey = `rl/${day}/total`;
+  const [ipN, dayN] = await Promise.all([s.get(ipKey, { type: 'json' }), s.get(dayKey, { type: 'json' })]);
+  if ((ipN || 0) >= 30 || (dayN || 0) >= 300) return json({ error: 'Too many requests. Please try again later.' }, 429);
+  await Promise.all([s.setJSON(ipKey, (ipN || 0) + 1), s.setJSON(dayKey, (dayN || 0) + 1)]);
+  return null;
+}
+
+async function pushLead(L) {
+  let fub = { ok: false, status: 'failed (unexpected error)' };
+  try {
+    fub = await sendToFub(buildFubEvent(L));
+  } catch (err) {
+    const detail = String(err?.message || err).replace(/\s+/g, ' ').trim().slice(0, 300);
+    fub = { ok: false, status: detail ? `failed (unexpected error: ${detail})` : 'failed (unexpected error)' };
+    console.log('Follow Up Boss: failed (unexpected error)');
+    if (detail) console.log(`Follow Up Boss detail: ${detail}`);
+  }
+  return fub;
+}
+
+async function alertIfFubFailed(fub, L, statusText, replyTo, st) {
+  if (!fubNeedsFallbackAlert(fub)) return;
+  try {
+    const a = renderFubFailureAlert(L, statusText, `${siteUrl()}/admin`, fubAlertError(fub));
+    await sendEmail({ to: st.email, subject: a.subject, html: a.html, text: a.text, replyTo });
+  } catch {}
+}
+
+/** Same store, Follow Up Boss call, and owner fallback email as a quiz lead. No match email. */
+async function handleCheckin(b, s, context) {
+  if (b.hp) return json({ ok: true, checkIn: true });
+  const parsed = parseCheckin(b);
+  if (parsed.error) return json({ error: parsed.error }, 400);
+  const limited = await rateLimit(s, context);
+  if (limited) return limited;
+
+  const st = await getSettings(s);
+  const openHouse = clip(st.openHouse, 200);
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const L = {
+    id, at: new Date().toISOString(), kind: 'check-in', source: CHECKIN_SOURCE,
+    ...(openHouse ? { openHouse } : {}),
+    first: parsed.first, last: parsed.last, name: parsed.name, email: parsed.email, phone: parsed.phone,
+    okEmail: false, okText: parsed.okText, emailStatus: 'none',
+  };
+  await s.setJSON(`leads/${id}`, L);
+  const fub = await pushLead(L);
+  await alertIfFubFailed(fub, L, 'not sent (open house check-in)', parsed.email, st);
+  return json({ ok: true, checkIn: true });
+}
 
 export default async (req, context) => {
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
   let b; try { b = await req.json(); } catch { return json({ error: 'Bad request' }, 400); }
   const s = store();
+  if (b?.kind === 'check-in') return handleCheckin(b, s, context);
 
   const answers = cleanAnswers(b.answers);
   const first = clip(b.first, 40), last = clip(b.last, 40);

@@ -5,6 +5,7 @@
 // A plan assigned to this source in FUB Lead Flow will still run.
 import { env } from './util.mjs';
 import { PRICES, Q } from '../../../public/shared.js';
+import { CHECKIN_SOURCE, isCheckinLead } from './checkin.mjs';
 
 const FUB_URL = 'https://api.followupboss.com/v1/events';
 const TIMEOUT_MS = 5000;
@@ -108,8 +109,58 @@ function propertySearchFor(lead) {
   return ps;
 }
 
-/** Pure: quiz lead -> FUB events body. Does not read env or the network. */
+function checkinTags(lead) {
+  const where = String(lead.openHouse || '').replace(/\s+/g, ' ').trim();
+  const tags = [
+    CHECKIN_SOURCE,
+    ...(where ? [where] : []),
+    `Text consent: ${lead.okText ? 'yes' : 'no'}`,
+  ];
+  const out = [];
+  for (const t of tags) {
+    const s = String(t || '').replace(/\s+/g, ' ').trim();
+    if (s && !out.includes(s)) out.push(s);
+  }
+  return out;
+}
+
+/** Check-in visitors did not take the quiz, so the event carries no quiz answers. */
+function buildCheckinEvent(lead) {
+  const person = {
+    firstName: lead.first || '',
+    tags: checkinTags(lead),
+  };
+  if (lead.last) person.lastName = lead.last;
+  if (lead.email) person.emails = [{ value: lead.email }];
+  if (lead.phone) person.phones = [{ value: lead.phone }];
+
+  const where = String(lead.openHouse || '').replace(/\s+/g, ' ').trim();
+  const description = [
+    `Lead id: ${lead.id || ''}`,
+    `Submitted: ${lead.at || ''}`,
+    `Source: ${CHECKIN_SOURCE}`,
+    ...(where ? [`Open house: ${where}`] : []),
+    `Text consent: ${lead.okText ? 'yes' : 'no'}`,
+  ].join('\n');
+  const message = [
+    CHECKIN_SOURCE,
+    ...(where ? [`Open house: ${where}`] : []),
+    'Visitor checked in only. No quiz answers.',
+  ].join('\n');
+
+  return {
+    source: CHECKIN_SOURCE,
+    system: SYSTEM_NAME,
+    type: 'Visited Open House',
+    message,
+    description,
+    person,
+  };
+}
+
+/** Pure: quiz lead or open house check-in -> FUB events body. Does not read env or the network. */
 export function buildFubEvent(lead) {
+  if (isCheckinLead(lead)) return buildCheckinEvent(lead);
   const person = {
     firstName: lead.first || '',
     tags: tagsFor(lead),

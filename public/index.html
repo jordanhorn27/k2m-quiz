@@ -48,6 +48,10 @@ button{cursor:pointer}
 .btn{position:relative;min-height:56px;padding:0 28px;border-radius:999px;border:0;font-weight:700;font-size:18px}
 .go{background:var(--coral);color:var(--coralInk)}.go:disabled{opacity:.4;cursor:default}
 .ghost{--fill:var(--card);background:transparent;border:2px solid var(--line);color:var(--ink)}
+.actions{display:flex;flex-wrap:wrap;gap:14px}
+.actions .btn{min-height:68px;font-size:20px;flex:1 1 220px}
+.alt{background:var(--purple);color:#fff}
+.kiosk-start .actions{grid-column:1 / -1}
 .go::after{content:"";position:absolute;inset:-6px;border-radius:inherit;padding:2px;background:linear-gradient(120deg,var(--hover),var(--coral));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;opacity:0;transition:opacity .2s;pointer-events:none}
 @media(hover:hover){
 :root:not([data-skin=site]) .opt:hover,:root:not([data-skin=site]) .ghost:hover{border-color:transparent;background:linear-gradient(var(--fill),var(--fill)) padding-box,linear-gradient(120deg,var(--hover),var(--coral)) border-box}
@@ -108,6 +112,7 @@ document.documentElement.dataset.skin = KIOSK ? 'kiosk' : 'site';
 if (!KIOSK) document.querySelector('meta[name=theme-color]').content = '#F5F4EF';
 
 let AGENT = { name: 'Jordan Horn', phone: '831.250.9759', email: 'Jordan@Keys2Monterey.com', dre: '02339485', team: 'Langham Properties Group', brokerage: 'Monterey Coast Realty' };
+let OPEN_HOUSE = '';
 function header() {
   const t = $('#top');
   if (MODE === 'embed') { t.remove(); return; }
@@ -118,14 +123,21 @@ function header() {
 header();
 
 let A = { areas: [] }, i = -1, idle = null, adv = null, busy = false;
+let view = '', thanksTimer = null, formGen = 0, sending = false;
+const blankCheckin = () => ({ name: '', email: '', phone: '', okText: false });
+let checkin = blankCheckin();
 fetch('/api/listings').then(r => r.ok ? r.json() : null).then(d => {
   if (d?.agent) { AGENT = { ...AGENT, ...d.agent }; header(); }
+  if (typeof d?.openHouse === 'string') {
+    OPEN_HOUSE = d.openHouse;
+    if (view === 'checkin' && !checkin.name && !checkin.email && !checkin.phone) render();
+  }
 }).catch(() => {});
 
 const TOTAL = Q.length + 3;
 function setBar() { $('.bar i').style.width = (i < 0 ? 0 : Math.min(100, (i + 1) / (TOTAL + 1) * 100)) + '%'; }
-function poke() { clearTimeout(idle); if (KIOSK && i >= Q.length) idle = setTimeout(reset, 120000); }
-function reset() { clearTimeout(adv); A = { areas: [] }; i = -1; render(); }
+function poke() { clearTimeout(idle); if (KIOSK && (i >= Q.length || view === 'checkin')) idle = setTimeout(reset, 120000); }
+function reset() { clearTimeout(adv); clearTimeout(thanksTimer); thanksTimer = null; A = { areas: [] }; i = -1; view = ''; checkin = blankCheckin(); formGen++; sending = false; render(); }
 function flash(t) { $('#status').textContent = t; setTimeout(() => { if ($('#status').textContent === t) $('#status').textContent = ''; }, 7000); }
 
 // Embed: tell the host page our height, and when the step changes.
@@ -137,9 +149,16 @@ if (MODE === 'embed') new ResizeObserver(() => tellParent(false)).observe(docume
 
 function render() {
   setBar(); poke(); const app = $('#app');
-  if (i < 0) {
-    app.innerHTML = `<section class="card hero"><div><h1>Find the Monterey County home that <em>fits you</em>.</h1><p>Answer a few quick questions. We'll match you with homes on the market now and send you the details.</p><button class="btn go" id="start">Start · about 1 minute</button></div><div class="pic cover"><img src="/hero.jpg" alt="Aerial view of the Pacific Grove coastline along Monterey Bay"></div></section>`;
+  if (view === 'thanks') renderCheckinThanks(app);
+  else if (view === 'checkin') renderCheckin(app);
+  else if (i < 0) {
+    const hero = `<div><h1>Find the Monterey County home that <em>fits you</em>.</h1><p>Answer a few quick questions. We'll match you with homes on the market now and send you the details.</p>`;
+    const pic = `<div class="pic cover"><img src="/hero.jpg" alt="Aerial view of the Pacific Grove coastline along Monterey Bay"></div>`;
+    app.innerHTML = KIOSK
+      ? `<section class="card hero kiosk-start">${hero}</div>${pic}<div class="actions"><button class="btn go" id="start">Start · about 1 minute</button><button type="button" class="btn alt" id="checkin">Open House Check-in</button></div></section>`
+      : `<section class="card hero">${hero}<button class="btn go" id="start">Start · about 1 minute</button></div>${pic}</section>`;
     $('#start').onclick = () => { A = { areas: [] }; i = 0; render(); };
+    if (KIOSK) $('#checkin').onclick = () => { checkin = blankCheckin(); view = 'checkin'; render(); };
   } else if (i < Q.length) renderQuestion(app);
   else if (i < Q.length + 3) renderContact(app);
   else if (busy) app.innerHTML = `<section class="card"><div class="spin" aria-hidden="true"></div><h2>Finding your matches…</h2><p class="sub">Comparing your answers with homes on the market now.</p></section>`;
@@ -227,6 +246,78 @@ function renderResults(app) {
   <p class="note">${KIOSK ? 'Keep an eye on your inbox, and check Spam or Promotions just in case.' : "Give it a minute or two. Don't see it? Check Spam or Promotions."}</p>
   <div class="nav"><span></span><button class="btn go" id="done">${KIOSK ? 'Done · thank you!' : 'Start over'}</button></div></section>`;
   $('#done').onclick = reset;
+}
+
+function renderCheckin(app) {
+  const where = OPEN_HOUSE
+    ? `<p class="sub">Checking in for ${esc(OPEN_HOUSE)}. No quiz needed.</p>`
+    : `<p class="sub">Leave your info and Jordan will follow up. No quiz needed.</p>`;
+  app.innerHTML = `<section class="card"><div class="step">Open house</div><h2>Check in</h2>${where}<form id="f" novalidate>
+    <label class="field"><span>Name</span><input id="ci-name" name="name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" required></label>
+    <label class="field"><span>Email</span><input id="ci-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" maxlength="120" required></label>
+    <label class="field"><span>Phone</span><input id="ci-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" maxlength="20" required></label>
+    <label class="check"><input type="checkbox" id="okText"> It’s OK to text me at this number about homes. Msg & data rates may apply; reply STOP to opt out.</label>
+    <p class="note">Name, email, and phone are required.</p>
+    <label class="hp" aria-hidden="true">Leave blank<input id="hp" tabindex="-1" autocomplete="off"></label>
+    <div class="nav actions"><button type="button" class="btn ghost" id="ci-cancel">Cancel</button><button class="btn go" id="ci-sub" disabled>Submit</button></div>
+  </form></section>`;
+  $('#ci-name').value = checkin.name;
+  $('#ci-email').value = checkin.email;
+  $('#ci-phone').value = checkin.phone;
+  $('#okText').checked = !!checkin.okText;
+  const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
+  const phoneOk = v => v.replace(/\D/g, '').length >= 10;
+  const read = () => {
+    checkin.name = $('#ci-name').value.trim();
+    checkin.email = $('#ci-email').value.trim();
+    checkin.phone = $('#ci-phone').value.trim();
+    checkin.okText = $('#okText').checked;
+  };
+  const ready = () => checkin.name && emailOk(checkin.email) && phoneOk(checkin.phone);
+  const chk = () => { read(); $('#ci-sub').disabled = !ready(); };
+  chk();
+  app.querySelectorAll('#f input').forEach(x => { x.oninput = x.onchange = () => { poke(); chk(); }; });
+  $('#ci-cancel').onclick = () => reset();
+  $('#f').onsubmit = e => {
+    e.preventDefault();
+    chk();
+    if (!ready()) { flash('Enter your name, a valid email, and a 10-digit phone number.'); return; }
+    submitCheckin($('#hp')?.value || '');
+  };
+  try { $('#ci-name').focus({ preventScroll: true }); } catch {}
+}
+
+function renderCheckinThanks(app) {
+  app.innerHTML = `<section class="card done"><svg class="tick" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30"/><path d="M19 33l9 9 17-19"/></svg>
+    <h2>You're checked in.</h2><p class="sub">Thanks, ${esc(checkin.name)}. This screen will reset for the next guest in a few seconds.</p>
+    <div class="nav"><span></span><button class="btn go" id="ci-done">Done</button></div></section>`;
+  $('#ci-done').onclick = () => reset();
+}
+
+async function submitCheckin(hp) {
+  if (sending) return;
+  sending = true;
+  const gen = formGen;
+  const payload = { kind: 'check-in', name: checkin.name, email: checkin.email, phone: checkin.phone, okText: checkin.okText === true, hp };
+  const sub = $('#ci-sub');
+  if (sub) { sub.disabled = true; sub.textContent = 'Sending…'; }
+  try {
+    const r = await fetch('/api/lead', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || 'failed');
+    if (gen !== formGen) return;
+    view = 'thanks';
+    render();
+    clearTimeout(thanksTimer);
+    thanksTimer = setTimeout(() => { if (gen === formGen) reset(); }, 5000);
+  } catch (e) {
+    if (gen !== formGen) return;
+    const btn = $('#ci-sub');
+    if (btn) { btn.disabled = false; btn.textContent = 'Submit'; }
+    flash(e.message && e.message !== 'failed' ? e.message : 'Couldn’t check in just now. Please try again.');
+  } finally {
+    sending = false;
+  }
 }
 
 render();
