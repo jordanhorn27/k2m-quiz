@@ -249,10 +249,8 @@ function renderResults(app) {
 }
 
 function renderCheckin(app) {
-  const where = OPEN_HOUSE
-    ? `<p class="sub">Checking in for ${esc(OPEN_HOUSE)}. No quiz needed.</p>`
-    : `<p class="sub">Leave your info and Jordan will follow up. No quiz needed.</p>`;
-  app.innerHTML = `<section class="card"><div class="step">Open house</div><h2>Check in</h2>${where}<form id="f" novalidate>
+  const where = OPEN_HOUSE ? `<p class="sub">Checking in for ${esc(OPEN_HOUSE)}. No quiz needed.</p>` : '';
+  app.innerHTML = `<section class="card"><h2>Open House Check-in</h2>${where}<form id="f" novalidate>
     <label class="field"><span>Name</span><input id="ci-name" name="name" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="80" required></label>
     <label class="field"><span>Email</span><input id="ci-email" name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" enterkeyhint="next" maxlength="120" required></label>
     <label class="field"><span>Phone</span><input id="ci-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" enterkeyhint="done" maxlength="20" required></label>
